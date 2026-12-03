@@ -1909,8 +1909,9 @@ function U(k,def){ if(S.ui[k]===undefined) S.ui[k]=def; return S.ui[k]; }
 function setU(k,v){ S.ui[k]=v; save(); }
 
 // ============ VAKA KAYDI ALTYAPISI ============
-const APP_VERSION='4.4.1', APP_BUILD='2026-12-03';
+const APP_VERSION='4.4.2', APP_BUILD='2026-12-03';
 const CHANGELOG=[
+ {v:'4.4.2',d:'2026-12-03',items:['Katman dizisi plakaya konmadıysa uyarı ve Plakaya koy düğmesi','3B modelde katlar açıya göre renklenir']},
  {v:'4.4.1',d:'2026-12-03',items:['Örneklerde ve hazır tabaka eklemede kat kalınlıklarının örnek değer olduğu yazıldı']},
  {v:'4.4.0',d:'2026-12-03',items:['Katman yerleşimi: toplam kat sayısı ve toplam kalınlık, kesit çizimi; hızlı eklemede fazladan kat eklenmesi düzeltildi; malzeme ve bölge seçilerek eklenir','3B katman modeli: üst üste binen iç yüzler ve hücre başına lif çizgileri kaldırıldı','Örnekler kaynaklı tabakalarla (Daniel ve Ishai 2006; Hazzard 2018); Genel plaka örneği çalışır','LS-DYNA ya aktar: malzeme ve katman kartları ekranda tablo, .k dosyası indirilir','Örnek şeridi ve 4 adımlı rehber sadeleştirildi']},
  {v:'4.3.2',d:'2026-12-03',items:["Malzemeyi düzenle bölümü ve GIIc, Kaynak kutuları vurgulandı."]},
@@ -5578,6 +5579,15 @@ function mcRowId(m){ return 'mcm_'+String(m.id).replace(/[^a-z0-9_]/gi,'').slice
    const px=on&&m.srcPly!=='hb26'?`<br>GIIc ${esc(on.trim())} üzerinde ölçülmüştür; IS bu değeri "yaklaşık" etiketiyle gösterir.`:'';
    h=h.replace(/<\/div>\s*$/,`${px}<div style="margin-top:8px"><button class="btn sm" onclick="isOpenFromMC('${mcRowId(m)}')">Bu kartı Darbe (IS) bölümünde aç</button></div></div>`); } }catch(e){ console.error(e); } return h; }; }
 { const o=libDetailHTML; libDetailHTML=function(m){ let h=o(m); try{ if(m&&m.iso===true&&(!m.cat||m.cat==='solid')&&isNeedsIso(m).ok) h+=`<div style="margin-top:8px"><button class="btn sm" onclick="isOpenFromMC('${esc(m.id)}')">Bu kartı Darbe (IS) bölümünde aç</button></div>`; }catch(e){ console.error(e); } return h; }; }
+// ---- Katman dizisi plakaya konmadıysa açıkça söylenir; tek tıkla plakaya konur
+function stkPlace(id){ const A=S.acp; if(!A.oss.length) ossAdd(); const o=A.stackups.find(x=>x.id===id); if(!o||!o.items.length){ toast('Önce diziye satır ekleyin'); return; }
+  A.mplies.push({id:uid(),name:o.name,oss:A.oss[0].id,ref:'stk:'+id,ang:0,n:1}); save(); setU('acpNode','m3d'); RENDER.acp(); toast('"'+o.name+'" plakaya kondu: '+expandRef('stk:'+id,0).length+' kat, '+fx(seqThick('stk:'+id),3)+' mm'); }
+{ const o=ACPR.stk; ACPR.stk=function(){ o(); try{ const A=S.acp, body=$('acpbody'); body.insertAdjacentHTML('afterbegin',`<div class="sdguide" style="margin-bottom:12px">Katman dizisi yalnız bir tariftir; plakaya konmadan 3B modelde ve toplam kalınlıkta görünmez. Diziyi kurduktan sonra "Plakaya koy" düğmesine basın (bu, Katman yerleşimi ekranına bir satır ekler).</div>`);
+   A.stackups.forEach(st=>{ const used=A.mplies.some(p=>p.ref==='stk:'+st.id); const inp=[...body.querySelectorAll('input')].find(i=>i.value===st.name&&/stackups/.test(i.getAttribute('onchange')||'')); const card=inp&&inp.closest('.card'); if(!card) return;
+     card.insertAdjacentHTML('beforeend',used?`<div class="sdguide" style="margin-top:8px"><b>Plakada:</b> bu dizi Katman yerleşiminde kullanılıyor. ${expandRef('stk:'+st.id,0).length} kat, ${fx(seqThick('stk:'+st.id),3)} mm.</div>`
+       :`<div class="errbox" style="margin-top:8px;font-size:.9rem"><b>Bu dizi henüz plakada değil.</b> ${expandRef('stk:'+st.id,0).length} kat, ${fx(seqThick('stk:'+st.id),3)} mm. <button class="btn sm" style="margin-left:8px" onclick="stkPlace('${st.id}')">Plakaya koy</button></div>`); }); }catch(e){ console.error(e); } }; }
+// katlar açıya göre renklenir (aynı malzemeden katlar ayırt edilir); kullanıcı değiştirirse o kalır
+{ const o=lam3State; lam3State=function(){ const st=o.apply(this,arguments); if(st&&!st.c442){ st.color='ang'; st.c442=true; } return st; }; }
 
 // ============ Başlat ============
 function migrate(src){ if(!S.ui) S.ui={}; if(!S.ver||S.ver<2){ if(S.ui.wov&&S.ui.wov.shape==='ellipse') S.ui.wov.shape='sine'; S.ver=2; }
