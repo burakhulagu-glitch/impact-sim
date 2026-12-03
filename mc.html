@@ -1909,8 +1909,9 @@ function U(k,def){ if(S.ui[k]===undefined) S.ui[k]=def; return S.ui[k]; }
 function setU(k,v){ S.ui[k]=v; save(); }
 
 // ============ VAKA KAYDI ALTYAPISI ============
-const APP_VERSION='4.3.1', APP_BUILD='2026-12-03';
+const APP_VERSION='4.3.2', APP_BUILD='2026-12-03';
 const CHANGELOG=[
+ {v:'4.3.2',d:'2026-12-03',items:["Malzemeyi düzenle bölümü ve GIIc, Kaynak kutuları vurgulandı."]},
  {v:'4.3.1',d:'2026-12-03',items:["Kaydettiğim malzemeler: kartın başında Malzemeyi düzenle bölümü; GIIc (J/m²) ve kaynağı doğrudan girilir, yoğunluk ve elastik sabitlere tek tıkla gidilir."]},
  {v:'4.3.0',d:'2026-12-03',items:["Kaydettiğim malzemeler: Darbe (IS) için eksik alanlar kartın başında kırmızı kutuda; listede IS için hazır veya eksik etiketi.","GIIc eksikse lif ailesine ve biçimine (tek yönlü veya kumaş) göre PDF'li ölçümden öneri: değer, kaynak, ölçüldüğü malzeme; kullanıcı onaylarsa kaynağıyla girilir.","Kaydetme sonrası eksik alan bildirimi ve karta git düğmesi."]},
  {v:'4.2.0',d:'2026-12-03',items:["Kumaş kompozit: varsayılan tek lifli kumaş; iki lifli (intraply hibrit) seçenekle açılır.","Katman dizisi menüden açılınca ilk adımdan (Malzemeler) başlar.","Katman dizisinin Malzemeler adımında kütüphanedeki kaynaklı katı kartından tek tabaka katı izotrop malzeme eklenir."]},
@@ -5411,13 +5412,21 @@ function giicSave(id){ const m=S.mats.find(x=>x.id===id); if(!m) return; const v
   const d=dynGet(m); d.intf.v.GIIc=v/1000; d.intf.prov={status:'lit',source:src}; save(); RENDER.mats(); toast('GIIc kaydedildi'); }
 function matEditOpen(){ const el=$('matdetail'); if(!el) return; const ds=[...el.querySelectorAll('details')]; const t=ds.find(d=>/Değerleri düzenle/.test(d.querySelector('summary').textContent)); if(t){ t.open=true; t.scrollIntoView({behavior:'smooth',block:'start'}); } }
 { const o=isTopHTML; isTopHTML=function(m){ let h=o(m); try{ if(!m||matKindOf(m)==='cell') return h; const d=dynNorm(m.dyn), g=d.intf.v.GIIc, src=(d.intf.prov&&d.intf.prov.source)||'';
-    const form=`<div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line);color:var(--ink)"><b>Malzemeyi düzenle</b>
+    const form=`<div class="sdedit"><b>Malzemeyi düzenle</b>
      <div class="row" style="margin-top:6px"><div class="fld" style="width:180px"><label for="gi_v">GIIc (J/m²)</label><input id="gi_v" type="text" inputmode="decimal" value="${g>0?fx(g*1000,0):''}" placeholder="örneğin 880"></div>
      <div class="fld" style="flex:1;min-width:220px"><label for="gi_s">Kaynak</label><input id="gi_s" value="${esc(src)}" placeholder="Yazar, yıl, dergi; tablo veya şekil"></div>
      <button class="btn sm" style="align-self:flex-end" onclick="giicSave('${m.id}')">Kaydet</button></div>
      <span class="sdhelp">GIIc: katmanların birbiri üzerinde kayarak ayrılması için gereken enerji (mod II kırılma tokluğu, ENF deneyiyle ölçülür). IS kompozitte hasarın başladığı kuvveti bu değerden hesaplar.</span>
      <div style="margin-top:6px"><button class="btn ghost sm" onclick="matEditOpen()">Yoğunluk ve elastik sabitleri düzenle</button></div></div>`;
     const i=h.lastIndexOf('</div>'); return i>0?h.slice(0,i)+form+h.slice(i):h+form; }catch(e){ console.error(e); return h; } }; }
+
+{ const st=document.createElement('style'); st.textContent=`
+.sdedit{margin-top:12px;padding:12px 14px;background:var(--panel);border:2px solid var(--acc);border-radius:12px;color:var(--ink);box-shadow:0 0 0 4px color-mix(in srgb,var(--acc) 18%,transparent)}
+.sdedit>b{font-size:1rem;color:var(--acc)}
+.sdedit label{font-weight:700;color:var(--ink)}
+.sdedit input{border:2px solid var(--acc)!important;background:color-mix(in srgb,var(--acc) 8%,var(--panel))!important;font-size:1rem!important;min-height:42px}
+.sdedit input:focus{box-shadow:0 0 0 4px color-mix(in srgb,var(--acc) 30%,transparent)!important}
+.sdedit .btn{min-height:42px;font-size:.95rem}`; document.head.appendChild(st); }
 
 // ============ Başlat ============
 function migrate(src){ if(!S.ui) S.ui={}; if(!S.ver||S.ver<2){ if(S.ui.wov&&S.ui.wov.shape==='ellipse') S.ui.wov.shape='sine'; S.ver=2; }
