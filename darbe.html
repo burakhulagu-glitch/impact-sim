@@ -660,7 +660,7 @@ const FIXTURES = [
    PA6 akma dayanımı 60 MPa (Shen ve diğ. 2021, Tablo 1; LS-DYNA kartıyla aynı); çalışma malzemeleri yeniden kalibre edildi. */
 /* 2.10.0 (3 Aralık 2026): numune sıcaklığı çıkarıldı (sıcaklık girişi, çarpanlar, sıcaklık taraması); çözücü 2.8.0.
    23 °C'deki 36 çalışma vakasında sonuçlar 2.9.0 ile aynıdır. */
-const APP_VERSION = "2.15.0";
+const APP_VERSION = "2.15.1";
 
 /* Genel temel malzemeler. Değerler kaynaksız örnek değerlerdir: varsayım etiketi taşır,
    doğrulanmış literatür değeri değildir. Model kalibrasyon parametreleri boştur (null). */
@@ -1018,6 +1018,8 @@ function checkLimits(S) {
     else w.push(`Gereken hız ${fmt(S.v0)} m/s cihazın azami hızını aşıyor.`);
   }
   if (S.v0 > 10) w.push("Hız 10 m/s üzerinde; plaka ataleti ihmal edildiği için model bu rejimde geçerli değil.");
+  /* 2.15.1: ASTM D3763 madde 7.1: numunenin en küçük yan ölçüsü kelepçe deliği çapından en az 13 mm büyük olmalı */
+  if (!(S.fx && S.fx.rect) && S.Lx > 0 && S.Ly > 0 && S.open < Math.min(S.Lx, S.Ly) && Math.min(S.Lx, S.Ly) < S.open + 13) w.push(`Numunenin kısa kenarı ${fmt(Math.min(S.Lx, S.Ly), 1)} mm; ASTM D3763 (madde 7.1) kelepçe deliği çapından en az 13 mm büyük, yani en az ${fmt(S.open + 13, 1)} mm önerir. Kelepçe numuneyi yeterince tutmayabilir.`);
   return w;
 }
 /* 2.12.0: numune açıklığı örtmüyorsa deney kurulamaz; hesap ve günlük kaydı yapılmaz */

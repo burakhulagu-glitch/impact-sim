@@ -1,6 +1,9 @@
 /* Impact Simulator (IS) ve MC + Darbe kabuğu için İngilizce sözlük (i18n.js'ten önce yüklenir).
    B3D_I18N_EXTRA: tam metin kalıpları (sayılar "#"). B3D_I18N_FRAG: tam eşleşme yoksa uygulanan parçalar (uzundan kısaya). */
 window.B3D_I18N_EXTRA = {
+  /* ===== IS 2.15.1 ===== */
+  "Numunenin kısa kenarı # mm; ASTM D# (madde #) kelepçe deliği çapından en az # mm büyük, yani en az # mm önerir. Kelepçe numuneyi yeterince tutmayabilir.":
+    "The short side of the specimen is # mm; ASTM D# (section #) recommends at least # mm more than the clamp hole diameter, that is at least # mm. The clamp may not grip the specimen adequately.",
   /* ===== IS 2.15.0 ===== */
   "Program açıldığında hazır gelen örnek: Al #-T#, # mm, # J. Bu enerjide tepe kuvvet hasar eşiğinin altında kalır ve hesap kalibrasyon gerektirmeden tamamlanır. Eşiği aşan enerjilerde hesap eşikte durur ve sonuç \"eşikte durdu\" diye işaretlenir.": "Example loaded at start: Al #-T#, # mm, # J. At this energy the peak force stays below the damage threshold and the calculation completes without calibration. Above the threshold the calculation stops there and the result is marked \"stopped at threshold\".",
   "Kartın kalınlığını kullan": "Use the card's thickness",
