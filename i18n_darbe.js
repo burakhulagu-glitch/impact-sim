@@ -1,6 +1,12 @@
 /* Impact Simulator (IS) ve MC + Darbe kabuğu için İngilizce sözlük (i18n.js'ten önce yüklenir).
    B3D_I18N_EXTRA: tam metin kalıpları (sayılar "#"). B3D_I18N_FRAG: tam eşleşme yoksa uygulanan parçalar (uzundan kısaya). */
 window.B3D_I18N_EXTRA = {
+  /* ===== IS 2.10.0 ===== */
+  "Hasar eşiği modeli": "Damage threshold model",
+  "numune # mm · # J · # m/s · Yarı küresel uç Ø# mm · açıklık Ø# mm":
+    "specimen # mm · # J · # m/s · hemispherical tup Ø# mm · opening Ø# mm",
+  "· numune # mm · # J · # m/s · Yarı küresel uç Ø# mm · açıklık Ø# mm":
+    "· specimen # mm · # J · # m/s · hemispherical tup Ø# mm · opening Ø# mm",
   /* ===== IS 2.7.0 ===== */
   "Testleri sıfırla": "Clear tests",
   "Yapılan testleri ve sonuçları siler. Makine, vurucu ve numune ayarları ile malzeme kütüphanesi değişmez.":

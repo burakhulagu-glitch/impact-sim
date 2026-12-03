@@ -2,8 +2,8 @@
 
 Tarayıcıda çalışan iki program:
 
-* **MC (Material Creator) 3.8.1**: mikromekanik ve homojenizasyon
-* **IS (Impact Simulator) 2.9.0**: düşük hızlı darbe ve sıcaklık etkisi, MC ile birleşik
+* **MC (Material Creator) 3.9.0**: mikromekanik ve homojenizasyon
+* **IS (Impact Simulator) 2.10.0**: düşük hızlı darbe, MC ile birleşik
 
 Çevrimiçi sürüm: https://burakhulagu-glitch.github.io/impact-sim/
 

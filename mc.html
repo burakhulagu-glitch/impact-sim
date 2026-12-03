@@ -1909,8 +1909,9 @@ function U(k,def){ if(S.ui[k]===undefined) S.ui[k]=def; return S.ui[k]; }
 function setU(k,v){ S.ui[k]=v; save(); }
 
 // ============ VAKA KAYDI ALTYAPISI ============
-const APP_VERSION='3.8.1', APP_BUILD='2026-11-22';
+const APP_VERSION='3.9.0', APP_BUILD='2026-12-03';
 const CHANGELOG=[
+ {v:'3.9.0',d:'2026-12-03',items:["Darbe simülatörü (IS) için gereken alanlar her kartta gösterilir: kompozit plakada E, Ez, ν, ρ ve GIIc; metal ve polimerde E, ν, ρ ve σy; seramik ve camda E, ν, ρ ve T. Eksik alanlar listelenir, hiçbir değer türetilmez.","LS-DYNA modelleri bölümüne 'Darbe simülatörü (IS) hasar eşiği girdileri' (σy, T) eklendi. Köprü bu alanları ve eksik alan listesini IS'e taşır. Kafes ısı iletimi ve hesap çekirdeği değişmedi."]},
  {v:'3.8.1',d:'2026-11-29',items:["Tek yonlu FE RVE ekraninda ag sinir degeri 160'tan 600'e cikarildi; yakinsama taramasi gerektiren yuksek lif oranli kesitler (ornek Vf 0,83) artik ekrandan da cozulebiliyor. Cozucu ve kayit bicimi degismedi.","Arayuz dili: malzeme kaynak uyarisinin Ingilizce karsiligi eklendi (i18n.js); MC ekranlarinda cevrilmemis metin kalmadi."]},{v:'3.8.0',d:'2026-11-22',items:["Kafes ısı iletimi: düğüm bölgesi düzeltmesi. Her çubuk ucunda komşu çubuklarla birleşen geometrik boy c = r / tan(θmin/2) hesaplanır; bunun f payı ısıl dirençsiz sayılır. Varsayılan f = 0,31 (Ansys Material Designer oktet kafes çözümlerinden); f = 0 önceki (3.7.0) model ve Lemlich bağıntısıdır. Mekanik kiriş çözümü değişmedi."]},
  {v:'3.6.0',d:'2026-11-21',items:["Tek yönlü kompozit: yöntem karşılaştırmasında her analitik yöntemin FE RVE ye göre E2 ve G12 sapması (yeşil: %10 içinde) ve kaynağı doğrulanmamış lif veya matris için uyarı.","BS 2.10.0 ile birlikte: balistik sonuçlarda geçerlik (güven) göstergesi."]},
  {v:'3.5.1',d:'2026-11-21',items:["Arayüz dili: kabuktaki TR | EN düğmesi MC ve BS ekranlarını İngilizceye çevirir; hesaplar, kayıtlar ve dışa aktarılan dosyalar değişmez (i18n.js, 1980 kalıp).","Sonuç malzemelerinde ve hesap sonuçlarında rijitlik matrisi C artık tam görünür: sonuç ızgarası sütunları en az 430 piksel; 6 × 6 matrisin son iki sütunu dar panelde kesiliyordu.","Otomatik denetim: 13 MC sayfası ve 6 BS görünümü konsol hatasız açıldı; 352 düğme ve seçim tıklandı, hata yok; 9 lif × 6 matris × 6 hacim oranında (324 durum) analitik sabitler sonlu ve fiziksel sınırlar içinde."]},
@@ -5076,6 +5077,37 @@ function libAuditHTML(m){ const a=catAudit(m), sc=(m.specimenConditions&&typeof 
     <p class="note" style="margin:2px 0 6px">Kartın temsil ettiği numunenin koşulları, düz metin. Yalnız sizin girdiğiniz metin saklanır; elastik sayılardan ve veri durumundan bağımsızdır.</p>
     <div class="row">${catSpecFields(m).map(([k,l])=>`<div class="fld w33"><label for="sc_${esc(k)}">${esc(l)}</label><input id="sc_${esc(k)}" data-sc="${esc(k)}" type="text" autocomplete="off" value="${esc(typeof sc[k]==='string'?sc[k]:'')}" placeholder="girilmedi" onchange="libSpec(${esc(JSON.stringify(k))},this.value)"></div>`).join('')}</div></div>`:''}</div>`; }
 { const o=libDetailHTML; libDetailHTML=function(m){ let h=o(m); try{ if(!m||m.iso!==true) return h; const b=libBasicHTML(m), i=h.indexOf(b); if(i>=0) h=h.slice(0,i)+libAuditHTML(m)+h.slice(i+b.length); }catch(e){ console.error(e); } return h; }; }
+
+// ============ 3.9.0: Darbe simülatörü (IS) için gereken alanlar ============
+// IS bir kartı hesaba alabilmek için malzeme türüne göre şu alanları ister: kompozit plaka E, Ez, ν, ρ, GIIc;
+// metal ve polimer E, ν, ρ, σy; seramik ve cam E, ν, ρ, T (çekme dayanımı). Eksik alan kartta listelenir; hiçbir değer türetilmez.
+DYN_GROUPS.isd={t:'Darbe simülatörü (IS) hasar eşiği girdileri',adv:true,ls:true,fields:[['isSy','σy akma gerilmesi (metal ve polimer)','MPa','Pa',1e6],['isT','T çekme dayanımı (seramik ve cam)','MPa','Pa',1e6]]};
+LS_GROUPS.push('isd');
+function isPos(v){ return typeof v==='number'&&Number.isFinite(v)&&v>0; }
+function isNeedsIso(m){ const d=dynNorm(m&&m.dyn), miss=[];
+  if(!isPos(m.E)) miss.push('E (GPa)'); if(!(typeof m.nu==='number'&&m.nu>-1&&m.nu<0.5)) miss.push('ν'); if(!isPos(m.rho)) miss.push('ρ (g/cm³)');
+  const sy=[d.isd.v.isSy,d.bil.v.bSy,d.jc.v.jcA].find(isPos), sT=d.isd.v.isT;
+  let model=null; if(isPos(sy)) model='metal'; else if(isPos(sT)) model='cer';
+  if(!model) miss.push('hasar eşiği girdisi: metal ve polimerde σy akma gerilmesi ya da seramik ve camda T çekme dayanımı (LS-DYNA modelleri bölümündeki "Darbe simülatörü (IS) hasar eşiği girdileri")');
+  return { ok:miss.length===0, model, missing:miss, sy:isPos(sy)?sy:null, sT:isPos(sT)?sT:null }; }
+function isNeedsMat(m){ const d=dynNorm(m&&m.dyn), e=(m&&m.eng)||{}, miss=[];
+  if(!(isPos(e.E1)&&isPos(e.E2))) miss.push('E1 ve E2 (düzlem içi modül)'); if(!isPos(e.E3)) miss.push('E3 (kalınlık yönü modülü Ez)');
+  if(!(typeof e.nu12==='number'&&e.nu12>-1&&e.nu12<0.5)) miss.push('ν12'); if(!isPos(m.rho)) miss.push('ρ (g/cm³)');
+  const g=d.intf.v.GIIc; if(!isPos(g)) miss.push('GIIc mod II kırılma tokluğu (Dinamik analiz malzeme girdileri, Gelişmiş, Katmanlar arası arayüz)');
+  return { ok:miss.length===0, model:'comp', missing:miss, GIIc:isPos(g)?g*1e3:null }; }
+function isNeedsHTML(r){ const mt={metal:'metal ve polimer, plastik çökme eşiği',cer:'seramik ve cam, Roark kırılma eşiği',comp:'kompozit plaka, Davies delaminasyon eşiği'};
+  return r.ok?`<div class="note" style="margin-top:10px"><b>Impact Simulator (IS) için:</b> gerekli alanların hepsi var (${mt[r.model]}). Hasar sonrası katsayılar IS'te kaynağıyla girilir.</div>`
+    :`<div class="warn" style="margin-top:10px"><b>Impact Simulator (IS) için eksik alanlar:</b><ul style="margin:4px 0 0;padding-left:18px">${r.missing.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>Bu alanlar girilmeden kart IS malzeme listesine alınmaz; program eksik değeri tahmin etmez.</div>`; }
+{ const o=libDetailHTML; libDetailHTML=function(m){ let h=o(m); try{ if(!m||m.iso!==true||(m.cat&&m.cat!=='solid')) return h; const i=h.lastIndexOf('</div>'); const b=isNeedsHTML(isNeedsIso(m)); h=i<0?h+b:h.slice(0,i)+b+h.slice(i); }catch(e){ console.error(e); } return h; }; }
+{ const o=matDetailPaint; matDetailPaint=function(){ o(); try{ const el=$('matdetail'), m=S.mats.find(x=>x.id===S.ui.matSel); if(!el||!m||matKindOf(m)==='cell') return; const c=el.querySelector('.card'); if(c) c.insertAdjacentHTML('beforeend',isNeedsHTML(isNeedsMat(m))); }catch(e){ console.error(e); } }; }
+// köprü: IS için tür, Ez, GIIc, σy ve T alanları ile eksik alan listesi kataloğa yazılır
+{ const o=window.MC_BRIDGE; window.MC_BRIDGE=function(){ const b=o(); try{ const rows=b.catalog.materials, inc=[];
+    for(const r of rows){ const x=S.lib.find(l=>l.id===r.id); if(x){ if(x.cat&&x.cat!=='solid'){ r.isSkip=true; continue; } const n=isNeedsIso(x); r.isModel=n.model; if(n.sy) r.sy_MPa=n.sy; if(n.sT) r.sT_MPa=n.sT; r.isMissing=n.missing; continue; }
+      const m=S.mats.find(q=>'mcm_'+String(q.id).replace(/[^a-z0-9_]/gi,'').slice(0,30)===r.id); if(m){ const n=isNeedsMat(m); r.isModel='comp'; if(isPos((m.eng||{}).E3)) r.Ez_GPa=+m.eng.E3.toPrecision(6); if(n.GIIc) r.GIIc=n.GIIc; r.isMissing=n.missing; } }
+    for(const m of S.mats){ if(matKindOf(m)==='cell'||!m.eng||!(m.rho>0)) continue; const id='mcm_'+String(m.id).replace(/[^a-z0-9_]/gi,'').slice(0,30); if(rows.some(r=>r.id===id)) continue;
+      const n=isNeedsMat(m), E=(m.eng.E1+m.eng.E2)/2, row={id,name:m.name,E_GPa:isPos(E)?+E.toPrecision(6):null,nu:typeof m.eng.nu12==='number'?+m.eng.nu12.toPrecision(6):null,rho_kg_m3:+(m.rho*1000).toPrecision(6),sourceStatus:'computed',sourceNote:'MC '+APP_VERSION+'; E düzlem içi ortalama (E1+E2)/2',isModel:'comp',isMissing:n.missing};
+      if(isPos(m.eng.E3)) row.Ez_GPa=+m.eng.E3.toPrecision(6); if(n.GIIc) row.GIIc=n.GIIc; rows.push(row); }
+  }catch(e){ console.error(e); } return b; }; }
 
 // ============ Başlat ============
 function migrate(src){ if(!S.ui) S.ui={}; if(!S.ver||S.ver<2){ if(S.ui.wov&&S.ui.wov.shape==='ellipse') S.ui.wov.shape='sine'; S.ver=2; }

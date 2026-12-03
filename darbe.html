@@ -226,9 +226,8 @@ button.danger{border-color:var(--red);color:var(--red)}
           <label class="f"><span>Numune eni, mm</span><input type="number" id="sLy" step="1"></label>
           <label class="f wide"><span>Bağlama düzeni</span><select id="sFix"></select></label>
           <label class="f" id="fixDBox"><span>Açıklık çapı, mm</span><input type="number" id="sFixD" step="1" min="10"></label>
-          <label class="f"><span>Numune sıcaklığı, °C (−50 ile 70 arası)</span><input type="number" id="sTemp" step="1" min="-50" max="70" value="23" title="Numunenin deney anındaki sıcaklığı. Program bu sıcaklıkta modül, dayanım ve matris baskın özellik çarpanlarını uygular. Kullanılan literatür verisi −50 ile 70 °C arasında geçerlidir; bu aralığın dışında değer girilemez."></label>
           <label class="f" title="Açıkken vurucunun ağırlığı temas boyunca etkir (gerçek düşen ağırlık deneyi). LS-DYNA modeliyle karşılaştırırken kapatın: LS-DYNA modelinde yerçekimi yüklemesi yoktur."><span>Yerçekimi (temas boyunca)</span><input type="checkbox" id="sGrav" checked></label>
-          <div class="f wide"><span>Sıcaklık çarpanları (23 °C'ye göre)</span><span id="tempInfo" class="hint" style="margin:0"></span></div>
+          <div class="f wide"><span>Hasar eşiği modeli</span><span id="tempInfo" class="hint" style="margin:0"></span></div>
         </div>
         <p class="warn on" id="matOrigin"></p>
         <h3 class="sub">Malzeme sabitleri</h3>
@@ -297,7 +296,6 @@ button.danger{border-color:var(--red);color:var(--red)}
           <button class="ghost" id="expClear" style="display:none">Deney verisini kaldır</button>
           <button class="ghost" id="curveCsv">Eğriyi CSV indir</button>
           <button class="ghost" id="cmpRun">12 malzemeyi bu enerjide karşılaştır</button>
-          <button class="ghost" id="tSweep">Sıcaklık taraması (−50, 23, 70 °C)</button>
           <label class="check" style="min-height:0"><input type="checkbox" id="thick"> Kalın çizgi (sunum)</label>
           <span class="status" id="expStatus"></span>
         </div>
@@ -365,7 +363,7 @@ button.danger{border-color:var(--red);color:var(--red)}
       Arayüzde varsayılan açıktır (gerçek düşen ağırlık deneyi).
    2) Metal plastik çökme yükü: Tresca akma ölçütüyle ankastre dairesel plakanın merkez yükte limit yükü
       P = 2π M0 = π σy t² / 2, M0 = σy t² / 4 (Schumann, Q. Appl. Math. 16 (1958) 61). 2.6.0'daki 4π M0 değeri düzeltildi. */
-const SOLVER_VERSION = "2.7.0";
+const SOLVER_VERSION = "2.8.0";
 const f2 = (v) => v.toFixed(2).replace(".", ",").replace(/-/g, "−");
 const G = 9.81;
 
@@ -434,48 +432,6 @@ function contactLaw(head, Estar) {
 }
 
 /* P: { mass kg, v0 m/s, head:{shape,D mm,angle derece,mat}, mat:{E,Ez GPa, nu, GIIc J/m²}, cal, t mm, aEq mm, fixture:"circle"|"rect" } */
-/* 2.1.0: numune sıcaklığı. Yalnız numune sıcaklığı değişir; vurucu oda sıcaklığındadır.
-   Kompozit ve polimer: Gibson ve diğ. (2006) tanh biçimi P(T) = (Pu+Pr)/2 − (Pu−Pr)/2 · tanh(k (T − Tg')),
-     J. Compos. Mater. 40 (7) 639-658, doi:10.1177/0021998305055543. Oran r = Pr/Pu, k ve Tg' kartta (varsayım, kaynak alanında yazılı).
-     Çarpan 23 °C değerine göre normalize edilir: f(T) = g(T)/g(23). E, Ez ve eşik dayanımına uygulanır; GIIc sabit tutulur.
-   Metal: Johnson ve Cook (1983) ısıl yumuşama σ(T) = σ_ref (1 − T*^m), T* = (T − Tr)/(Tm − Tr); E için doğrusal
-     dE/dT katsayısı (kartta). Tr = 23 °C. 23 °C altında T* = 0 alınır (soğukta pekleşme modellenmez, not düşülür).
-   Seramik: −60 ile 150 °C aralığında özellikler sabit alınır (not düşülür). */
-const T_REF = 23;
-/* 2.2.0: literatür çarpan tablosu (type "tab"). Çarpan = özellik(T) / özellik(23 °C); soğuk −50 °C ve sıcak 70 °C değerleri
-   06_Kaynak_Veriler/sicaklik_literatur.json'dan. Ara sıcaklıklarda doğrusal enterpolasyon; −50 ile 70 °C dışı hesaplanmaz.
-   fE: düzlem içi modül, fS: dayanım (akma, çekme, ILSS), fM: matris baskın özellik (kalınlık yönü modülü), fG: GIIc. */
-const T_SOGUK = -50, T_SICAK = 70;
-function tabFactor(pair, T) {
-  if (!pair) return 1;
-  return T <= T_REF ? 1 + (pair[0] - 1) * (T_REF - T) / (T_REF - T_SOGUK) : 1 + (pair[1] - 1) * (T - T_REF) / (T_SICAK - T_REF);
-}
-function tempFactors(tm, T) {
-  const r = { fE: 1, fS: 1, fM: 1, fG: 1, note: null, ok: true };
-  if (tm && tm.type === "tab" && isFinite(T)) {
-    if (T < T_SOGUK || T > T_SICAK) { r.ok = false; r.note = `Literatür sıcaklık çarpanları ${T_SOGUK} ile ${T_SICAK} °C arasında; bu sıcaklık aralık dışında.`; return r; }
-    r.fE = tabFactor(tm.E, T); r.fS = tabFactor(tm.S, T); r.fM = tabFactor(tm.M || tm.E, T); r.fG = tabFactor(tm.G, T);
-    if (isFinite(tm.Tg) && T > tm.Tg - 10) r.note = `Numune sıcaklığı camsı geçişe (${tm.Tg} °C) yakın ya da üstünde; özellikler hızla düşer, sonuç belirsizdir.`;
-    return r;
-  }
-  if (!isFinite(T) || T === T_REF || !tm) { if (isFinite(T) && T !== T_REF && !tm) r.note = "Malzeme kartında sıcaklık modeli yok; özellikler 23 °C değeriyle kullanıldı."; return r; }
-  if (tm.type === "tanh") {
-    const g = (x, rr) => (1 + rr) / 2 - (1 - rr) / 2 * Math.tanh(tm.k * (x - tm.Tg));
-    r.fE = g(T, tm.rE) / g(T_REF, tm.rE); r.fS = g(T, tm.rS) / g(T_REF, tm.rS);
-    if (T > tm.Tg - 15) r.note = `Numune sıcaklığı camsı geçişe (${tm.Tg} °C) yakın ya da üstünde; özellikler hızla düşer, sonuç belirsizdir.`;
-  } else if (tm.type === "jc") {
-    const Ts = Math.max(0, (T - T_REF) / (tm.Tm - T_REF));
-    r.fS = Ts >= 1 ? 0 : 1 - Math.pow(Ts, tm.m);
-    r.fE = Math.max(0.05, 1 - (tm.dE || 0) * (T - T_REF));
-    if (T < T_REF) r.note = "23 °C altında metalin akma dayanımı artışı modellenmedi (Johnson-Cook ısıl terimi yalnız ısınmada yumuşama verir).";
-  } else if (tm.type === "const") {
-    r.note = "Seramikte −60 ile 150 °C arasında elastik ve kırılma özellikleri sabit alındı.";
-  }
-  if (T < -60 || T > 150) { r.ok = false; r.note = "Numune sıcaklığı −60 ile 150 °C aralığının dışında; model bu aralık için kuruldu."; }
-  if (!(r.fS > 0)) { r.ok = false; r.note = "Bu sıcaklıkta malzeme dayanımı sıfıra iniyor (erime ya da tam yumuşama)."; }
-  r.fM = r.fM === 1 && tm && tm.type === "tanh" ? r.fS : r.fM;
-  return r;
-}
 
 function simulate(P) {
   const errors = [], notes = [];
@@ -483,10 +439,8 @@ function simulate(P) {
   const model = mat0.model || "comp";
   const need = model === "comp" ? ["E", "Ez", "nu", "GIIc"] : model === "metal" ? ["E", "nu", "sy"] : ["E", "nu", "sT"];
   need.forEach(k => { if (!(isFinite(mat0[k]) && mat0[k] > 0)) errors.push(`Malzeme sabiti ${k} eksik veya geçersiz.`); });
-  const TF = tempFactors(mat0.temp, P.T);
-  if (!TF.ok) errors.push(TF.note);
-  else if (TF.note) notes.push(TF.note);
-  const mat = { ...mat0, E: mat0.E * TF.fE, Ez: (mat0.Ez || mat0.E) * (model === "comp" ? TF.fM : TF.fE), sy: mat0.sy * TF.fS, sT: mat0.sT * TF.fS, GIIc: mat0.GIIc * TF.fG };
+  /* 2.10.0: numune sıcaklığı çıkarıldı; malzeme sabitleri kartta yazıldığı gibi kullanılır. */
+  const mat = { ...mat0, Ez: mat0.Ez || mat0.E };
   if (isFinite(mat.nu) && mat.nu >= 0.5) errors.push("Poisson oranı 0,5'ten küçük olmalı.");
   if (!(P.t > 0)) errors.push("Numune kalınlığı girilmedi.");
   if (!(P.mass > 0) || !(P.v0 > 0)) errors.push("Kütle ve darbe enerjisi sıfırdan büyük olmalı.");
@@ -530,10 +484,7 @@ function simulate(P) {
   let rate = 1;
   if (rateGiven) { const C = rateS[0].v, vr = rateS[1].v; rate = 1 + C * Math.log(v0 / vr); if (rate <= 0) return { blocked: true, errors: ["Hız düzeltmesi bu hızda sıfır ya da negatif çarpan veriyor."], version: SOLVER_VERSION }; }
   const tauP = (dmg.vals.tauP ?? prf.vals.tauP);
-  /* 2.3.0: τp sıcaklıkla ölçeklenir: metal ve seramikte dayanım çarpanı fS; kompozitte tıkaç lif kırılmasıyla oluşur, lif dayanımı
-     bu aralıkta sabit alınır (LS-DYNA sıcaklık vakalarıyla aynı varsayım), çarpan 1. */
-  const fTau = model === "comp" ? 1 : TF.fS;
-  const Fpen = (plugOK && tauP) ? Math.PI * cl.Dp * t * tauP * 1e6 * rate * fTau : null; // [D732] biçimi
+  const Fpen = (plugOK && tauP) ? Math.PI * cl.Dp * t * tauP * 1e6 * rate : null; // [D732] biçimi
   if (!Fpen) notes.push("τp tanımlı olmadığından tıkaç kesmesi denetlenemedi. Elastik sonuç, Fd altında tıkaç kesmesi olmadığı varsayımına dayanır.");
   const C = damageOK ? dmg.vals : null, Q = perfOK ? prf.vals : null;
 
@@ -639,7 +590,7 @@ function simulate(P) {
   if (!stopped && time >= tMax) stopped = { code: "tmax", t: time * 1000, x: x * 1000, F: F / 1000, msg: "Temas 80 ms içinde bitmedi; sonuç tamamlanmadı." };
 
   const Ei = 0.5 * m * v0 * v0;
-  const base = { Ei, v0, gravity: g > 0, Fd: Fd / 1000, FdName, model, T: isFinite(P.T) ? P.T : T_REF, fE: TF.fE, fS: TF.fS, fM: TF.fM, fG: TF.fG, Fpen: Fpen ? Fpen / 1000 : null, Kb: Kb / 1e6 };
+  const base = { Ei, v0, gravity: g > 0, Fd: Fd / 1000, FdName, model, Fpen: Fpen ? Fpen / 1000 : null, Kb: Kb / 1e6 };
   if (stopped) {
     return { blocked: false, stopped, series: out, notes, version: SOLVER_VERSION,
       modules: { damage: damageOK, perf: perfOK, rate: !!rateGiven },
@@ -663,7 +614,7 @@ function simulate(P) {
   };
 }
 
-if (typeof module !== "undefined") module.exports = { simulate, tempFactors, HEAD_MATS, CAL_DEFS, MODULES, calValue, moduleStatus, contactLaw, SOLVER_VERSION };
+if (typeof module !== "undefined") module.exports = { simulate, HEAD_MATS, CAL_DEFS, MODULES, calValue, moduleStatus, contactLaw, SOLVER_VERSION };
 
 
 /* ===== Veri ===== */
@@ -706,7 +657,9 @@ const FIXTURES = [
 
 /* 2.9.0 (2 Aralık 2026): çözücü 2.7.0 (yerçekimi seçeneği, metalde 2π M0); arayüzde "Yerçekimi" kutusu;
    PA6 akma dayanımı 60 MPa (Shen ve diğ. 2021, Tablo 1; LS-DYNA kartıyla aynı); çalışma malzemeleri yeniden kalibre edildi. */
-const APP_VERSION = "2.9.0";
+/* 2.10.0 (3 Aralık 2026): numune sıcaklığı çıkarıldı (sıcaklık girişi, çarpanlar, sıcaklık taraması); çözücü 2.8.0.
+   23 °C'deki 36 çalışma vakasında sonuçlar 2.9.0 ile aynıdır. */
+const APP_VERSION = "2.10.0";
 
 /* Genel temel malzemeler. Değerler kaynaksız örnek değerlerdir: varsayım etiketi taşır,
    doğrulanmış literatür değeri değildir. Model kalibrasyon parametreleri boştur (null). */
@@ -722,56 +675,36 @@ const BASE_MATS = {
    çıktısından alınır (MC tabaka kartı -> MC laminat -> bu kart). GIIc varsayım kalır.
    2.1.0: bu çalışmanın 12 malzemesi, MC kartları (06_Kaynak_Veriler).
    E ve ρ: MC kartı (kompozitte ACP dizilimli LS-DYNA kartının eşdeğer düzlem içi modülü). σy: Johnson-Cook A (Lesuer ve diğ. 1999) ya da √3 τ (MC kartı).
-   T: JH-2 çekme dayanımı (06_Kaynak_Veriler/jh2_kartlari.json). ν, Ez, GIIc ve sıcaklık modeli parametreleri: tipik değer, VARSAYIM
+   T: JH-2 çekme dayanımı (06_Kaynak_Veriler/jh2_kartlari.json). ν, Ez ve GIIc: tipik değer, VARSAYIM
    (LS-DYNA darbe çözümleriyle denetlenecek). group: "study" kartları malzeme listesinde ayrı grupta görünür. */
 const MC_SRC = "MC kartı (E, ρ ve LS-DYNA malzeme girdileri)";
-const TM_EP = { type: "tanh", Tg: 120, k: 0.05, rE: 0.75, rS: 0.25, src: "Gibson ve diğ. 2006 biçimi; epoksi Tg' 120 °C, k ve oranlar varsayım" };
 const STUDY_MATS = {
-  st_pa6: { name: "PA6", model: "metal", mc: ["pa6"], src: MC_SRC + "; σy = 60 MPa (Shen ve diğ. 2021, Tablo 1; LS-DYNA kartıyla aynı). Sıcaklık: kuru PA6 Tg' 55 °C, varsayım.",
-    constants: { E: 2.8, nu: 0.39, sy: 60, rho: 1140 }, temp: { type: "tanh", Tg: 55, k: 0.04, rE: 0.25, rS: 0.3 } },
-  st_al: { name: "Al 6061-T6", model: "metal", mc: ["al", "6061"], src: MC_SRC + "; σy = JC A 324 MPa, Tm 652 °C, m 1,34 (Lesuer, Kay, LeBlanc 1999, UCRL-JC-134118). dE/dT varsayım.",
-    constants: { E: 69, nu: 0.33, sy: 324, rho: 2700 }, temp: { type: "jc", Tm: 652, m: 1.34, dE: 0.0004 } },
-  st_ti: { name: "Ti6Al4V", model: "metal", mc: ["ti"], src: MC_SRC + "; σy = JC A 1098 MPa, Tm 1604 °C, m 1,0 (Lesuer 1999). dE/dT varsayım.",
-    constants: { E: 114, nu: 0.34, sy: 1098, rho: 4430 }, temp: { type: "jc", Tm: 1604, m: 1.0, dE: 0.0003 } },
+  st_pa6: { name: "PA6", model: "metal", mc: ["pa6"], src: MC_SRC + "; σy = 60 MPa (Shen ve diğ. 2021, Tablo 1; LS-DYNA kartıyla aynı).",
+    constants: { E: 2.8, nu: 0.39, sy: 60, rho: 1140 } },
+  st_al: { name: "Al 6061-T6", model: "metal", mc: ["al", "6061"], src: MC_SRC + "; σy = JC A 324 MPa (Lesuer, Kay, LeBlanc 1999, UCRL-JC-134118).",
+    constants: { E: 69, nu: 0.33, sy: 324, rho: 2700 } },
+  st_ti: { name: "Ti6Al4V", model: "metal", mc: ["ti"], src: MC_SRC + "; σy = JC A 1098 MPa (Lesuer 2000, DOT/FAA/AR-00/25).",
+    constants: { E: 114, nu: 0.34, sy: 1098, rho: 4430 } },
   st_sio2: { name: "SiO₂ (silika cam)", model: "cer", mc: ["sio2", "silika"], src: MC_SRC + "; T = 150 MPa (JH-2 kartı).",
-    constants: { E: 70, nu: 0.17, sT: 150, rho: 2200 }, temp: { type: "const" } },
+    constants: { E: 70, nu: 0.17, sT: 150, rho: 2200 } },
   st_al2o3: { name: "Al₂O₃", model: "cer", mc: ["al2o3", "alumina", "alümina"], src: MC_SRC + "; T = 262 MPa (JH-2 kartı).",
-    constants: { E: 380, nu: 0.22, sT: 262, rho: 3950 }, temp: { type: "const" } },
+    constants: { E: 380, nu: 0.22, sT: 262, rho: 3950 } },
   st_sic: { name: "SiC", model: "cer", mc: ["sic"], src: MC_SRC + "; T = 370 MPa (JH-2 kartı); ν = 0,14 (MC sic kartı, LS-DYNA kartıyla aynı).",
-    constants: { E: 410, nu: 0.14, sT: 370, rho: 3210 }, temp: { type: "const" } },
+    constants: { E: 410, nu: 0.14, sT: 370, rho: 3210 } },
   st_ud: { name: "T300/epoksi UD [0/90]3s", model: "comp", mc: ["t300", "ud"], src: MC_SRC + "; Ez değeri MC tabaka kartının E3'ü, ν değeri MC laminat çıktısının νxy'si; GIIc 800 J/m² varsayım.",
-    constants: { E: 73.99, Ez: 8.11, nu: 0.0281, GIIc: 800, rho: 1536.0 }, temp: TM_EP },
+    constants: { E: 73.99, Ez: 8.11, nu: 0.0281, GIIc: 800, rho: 1536.0 } },
   st_wov: { name: "T300/epoksi düz örgü", model: "comp", mc: ["wov", "örgü"], src: MC_SRC + "; Ez değeri MC tabaka kartının E3'ü, ν değeri MC laminat çıktısının νxy'si; GIIc 1000 J/m² varsayım.",
-    constants: { E: 48.02, Ez: 7.37, nu: 0.0678, GIIc: 1000, rho: 1425.3 }, temp: TM_EP },
+    constants: { E: 48.02, Ez: 7.37, nu: 0.0678, GIIc: 1000, rho: 1425.3 } },
   st_hyb: { name: "HYB01 E-cam/S-cam/epoksi hibrit", model: "comp", mc: ["hyb"], src: MC_SRC + "; Ez değeri MC tabaka kartının E3'ü, ν değeri MC laminat çıktısının νxy'si; GIIc 1200 J/m² varsayım.",
-    constants: { E: 21.68, Ez: 9.14, nu: 0.1214, GIIc: 1200, rho: 1729.0 }, temp: TM_EP },
+    constants: { E: 21.68, Ez: 9.14, nu: 0.1214, GIIc: 1200, rho: 1729.0 } },
   st_ara: { name: "Kevlar 49/epoksi [0/90]3s", model: "comp", mc: ["aramid", "kevlar"], src: MC_SRC + "; Ez değeri MC tabaka kartının E3'ü, ν değeri MC laminat çıktısının νxy'si; GIIc 1200 J/m² varsayım.",
-    constants: { E: 40.9, Ez: 5.45, nu: 0.047, GIIc: 1200, rho: 1344.0 }, temp: TM_EP },
-  st_uhm: { name: "UHMWPE/PU [0/90]3s", model: "comp", mc: ["uhmw"], src: MC_SRC + "; Ez değeri MC tabaka kartının E3'ü, ν değeri MC laminat çıktısının νxy'si; GIIc 900 J/m² varsayım. Sıcaklık: UHMWPE lif yumuşaması Tg' 90 °C, varsayım.",
-    constants: { E: 46.35, Ez: 1.22, nu: 0.0098, GIIc: 900, rho: 996.2 }, temp: { type: "tanh", Tg: 90, k: 0.05, rE: 0.4, rS: 0.2 } },
+    constants: { E: 40.9, Ez: 5.45, nu: 0.047, GIIc: 1200, rho: 1344.0 } },
+  st_uhm: { name: "UHMWPE/PU [0/90]3s", model: "comp", mc: ["uhmw"], src: MC_SRC + "; Ez değeri MC tabaka kartının E3'ü, ν değeri MC laminat çıktısının νxy'si; GIIc 900 J/m² varsayım.",
+    constants: { E: 46.35, Ez: 1.22, nu: 0.0098, GIIc: 900, rho: 996.2 } },
   st_bas: { name: "Bazalt/epoksi [0/90]3s", model: "comp", mc: ["bazalt", "basalt"], src: MC_SRC + "; Ez değeri MC tabaka kartının E3'ü, ν değeri MC laminat çıktısının νxy'si; GIIc 900 J/m² varsayım.",
-    constants: { E: 33.99, Ez: 12.64, nu: 0.1089, GIIc: 900, rho: 2082.0 }, temp: TM_EP }
+    constants: { E: 33.99, Ez: 12.64, nu: 0.1089, GIIc: 900, rho: 2082.0 } }
 };
-/* 2.2.0: sıcaklık çarpanları, literatür (06_Kaynak_Veriler/sicaklik_literatur.md): [−50 °C, 70 °C]. Çoğu literatür eğilimine dayalı
-   tahmindir (tam metin okunamadı); kaynaktan okunanlar: bazalt/epoksi −50 °C ILSS +%39 (Ricciardi ve diğ. 2020), Kevlar 49/epoksi
-   66 °C modül 0,90 ve dayanım 0,95 (LLNL OSTI raporu), metal sıcak dayanımı Johnson-Cook ısıl terimiyle. */
-const LIT_SRC = "Literatür çarpanları −50 / 23 / 70 °C (sicaklik_literatur.md); çoğu eğilime dayalı tahmin, doğrulanmadı";
-const LIT_T = {
-  st_pa6: { type: "tab", E: [1.25, 0.30], S: [1.35, 0.55], Tg: 55, src: LIT_SRC + "; kuru PA6 Tg 50-60 °C, 70 °C Tg üstünde" },
-  st_al: { type: "tab", E: [1.02, 0.98], S: [1.04, 0.97], src: LIT_SRC + "; sıcak dayanım JC (m 1,34, Tm 925 K)" },
-  st_ti: { type: "tab", E: [1.02, 0.98], S: [1.12, 0.94], src: LIT_SRC + "; sıcak dayanım JC (Lesuer 2000, m 0,8)" },
-  st_sio2: { type: "tab", E: [0.99, 1.006], S: [1.10, 0.95], src: LIT_SRC + "; silikada E sıcaklıkla artar (Spinner ve Cleek 1960)" },
-  st_al2o3: { type: "tab", E: [1.003, 0.997], S: [1.0, 1.0], src: LIT_SRC + "; bu aralıkta ihmal edilebilir (Munro 1997)" },
-  st_sic: { type: "tab", E: [1.002, 0.998], S: [1.0, 1.0], src: LIT_SRC + "; bu aralıkta ihmal edilebilir (Munro 1997)" },
-  st_ud: { type: "tab", E: [1.02, 0.98], S: [1.15, 0.85], M: [1.20, 0.85], G: [1.10, 0.85], Tg: 120, src: LIT_SRC + "; mod II kırılma tokluğu sıcaklıkla azalır (Asp 1998)" },
-  st_wov: { type: "tab", E: [1.03, 0.97], S: [1.15, 0.85], M: [1.20, 0.85], G: [1.10, 0.85], Tg: 120, src: LIT_SRC + "; mod II kırılma tokluğu sıcaklıkla azalır (Asp 1998)" },
-  st_hyb: { type: "tab", E: [1.05, 0.93], S: [1.20, 0.80], M: [1.25, 0.80], Tg: 120, src: LIT_SRC + "; GIIc verisi yok (1 alındı)" },
-  st_ara: { type: "tab", E: [1.05, 0.90], S: [1.05, 0.95], M: [1.20, 0.80], Tg: 120, src: LIT_SRC + "; 66 °C modül ve dayanım LLNL raporundan; GIIc verisi yok" },
-  st_uhm: { type: "tab", E: [1.15, 0.75], S: [1.10, 0.80], M: [3.0, 0.60], src: LIT_SRC + "; en belirsiz malzeme, PU matris Tg doğrulanmadı; GIIc verisi yok" },
-  st_bas: { type: "tab", E: [1.08, 0.93], S: [1.39, 0.80], M: [1.39, 0.80], Tg: 120, src: LIT_SRC + "; −50 °C ILSS +%39 (Ricciardi ve diğ. 2020), aynı oran ayrı ölçüm olmadığı için matris baskın modüle de uygulandı (yaklaşım); GIIc verisi yok" }
-};
-Object.keys(LIT_T).forEach(k => { STUDY_MATS[k].temp = LIT_T[k]; STUDY_MATS[k].src = STUDY_MATS[k].src.replace(/ ?Sıcaklık:[^.]*\./, "").replace(" dE/dT varsayım.", "").replace(", Tm 1604 °C, m 1,0 (Lesuer 1999)", " (Lesuer 2000)").replace(", Tm 652 °C, m 1,34", ""); });
-Object.entries(STUDY_MATS).forEach(([k, v]) => BASE_MATS[k] = { name: v.name + " (MC)", origin: "MC kartı", source: v.src + (v.temp && v.temp.src ? " Sıcaklık: " + v.temp.src + "." : ""), model: v.model, temp: v.temp, mc: v.mc, group: "study", constants: v.constants });
+Object.entries(STUDY_MATS).forEach(([k, v]) => BASE_MATS[k] = { name: v.name + " (MC)", origin: "MC kartı", source: v.src, model: v.model, mc: v.mc, group: "study", constants: v.constants });
 ["glass", "carbon", "aramid"].forEach(k => BASE_MATS[k].model = "comp");
 const MODEL_NAMES = { comp: "Kompozit (Davies delaminasyon eşiği)", metal: "Metal ve polimer (plastik çökme yükü)", cer: "Seramik ve cam (Roark kırılma yükü)" };
 const CONST_DEFS = {
@@ -871,7 +804,7 @@ function matToJSON(m) {
   const constants = {}, calibration = {};
   Object.entries(CONST_DEFS).forEach(([k, d]) => constants[k] = { value: m.constants[k] ?? null, unit: d.unit });
   Object.entries(CAL_DEFS).forEach(([k, d]) => calibration[k] = { value: m.calibration[k].value ?? null, unit: d.unit, source: m.calibration[k].source || "" });
-  return { id: m.id, name: m.name, origin: m.origin, source: m.source, model: m.model || "comp", temperatureModel: m.temp || null, constants, modelCalibration: calibration };
+  return { id: m.id, name: m.name, origin: m.origin, source: m.source, model: m.model || "comp", constants, modelCalibration: calibration };
 }
 function stateJSON() {
   return {
@@ -902,7 +835,7 @@ function importJSON(e) {
     o.materials.forEach(src => {
       if (!src || typeof src !== "object") return;
       const id = "imp_" + Date.now().toString(36) + "_" + (n++);
-      const m = { id, name: String(src.name || "İçe aktarılan malzeme") + " (içe aktarılan)", origin: "içe aktarılan", source: String(src.source || ""), model: ["comp", "metal", "cer"].includes(src.model) ? src.model : "comp", temp: src.temperatureModel && typeof src.temperatureModel === "object" ? src.temperatureModel : null, constants: {}, calibration: emptyCal() };
+      const m = { id, name: String(src.name || "İçe aktarılan malzeme") + " (içe aktarılan)", origin: "içe aktarılan", source: String(src.source || ""), model: ["comp", "metal", "cer"].includes(src.model) ? src.model : "comp", constants: {}, calibration: emptyCal() };
       Object.keys(CONST_DEFS).forEach(k => { const v = src.constants && src.constants[k] && src.constants[k].value; m.constants[k] = isFinite(v) && v !== null ? Number(v) : null; });
       Object.keys(CAL_DEFS).forEach(k => { const c = src.modelCalibration && src.modelCalibration[k]; if (c) m.calibration[k] = { value: (c.value === null || c.value === undefined || c.value === "") ? null : Number(c.value), source: String(c.source || "") }; });
       MATS[id] = m;
@@ -949,10 +882,9 @@ function init() {
   applyMachine("hitit_tez");
   fillMatSelect("st_hyb"); applyMat("st_hyb");
   applyFixture();
-  try { addInfoIcons(); clampTemp(); $("btnReset").addEventListener("click", resetAll); } catch (e) { console.warn(e); }
+  try { addInfoIcons(); $("btnReset").addEventListener("click", resetAll); } catch (e) { console.warn(e); }
   $("pModel").addEventListener("change", saveMatEdits);
   $("cmpRun").addEventListener("click", runCompare);
-  $("tSweep").addEventListener("click", runTempSweep);
   $("thick").addEventListener("change", drawMain);
 
   document.querySelectorAll("[data-pane]").forEach(b => b.addEventListener("click", () => {
@@ -1078,19 +1010,18 @@ function readSetup() {
   const v0 = Math.sqrt(2 * E / mass);
   const head = { shape: state.shape, D: num("hD"), angle: num("hAng"), mat: $("hMat").value };
   const matKey = $("sMat").value, M = MATS[matKey];
-  const mat = M ? { ...M.constants, model: M.model || "comp", temp: M.temp || null } : {};
-  const T = isFinite(num("sTemp")) ? num("sTemp") : T_REF;
+  const mat = M ? { ...M.constants, model: M.model || "comp" } : {};
   const cal = M ? JSON.parse(JSON.stringify(M.calibration)) : emptyCal();
   const t = $("sDirect").checked ? num("sT") : num("sPlies") * num("sPlyT");
   const fx = FIXTURES.find(x => x.id === $("sFix").value);
   let aEq, open, fixture = "circle";
   if (fx.rect) { aEq = NaN; open = fx.rect[0]; fixture = "rect"; }
   else { const d = fx.id === "custom" ? num("sFixD") : fx.d; aEq = d / 2; open = d; }
-  return { mach, mass, E, h, v0, gravity: $("sGrav") ? $("sGrav").checked : true, head, matKey, matName: M ? M.name : "", matOrigin: M ? M.origin : "", mat, cal, t, aEq, open, fx, fixture, T, Lx: num("sLx"), Ly: num("sLy") };
+  return { mach, mass, E, h, v0, gravity: $("sGrav") ? $("sGrav").checked : true, head, matKey, matName: M ? M.name : "", matOrigin: M ? M.origin : "", mat, cal, t, aEq, open, fx, fixture, Lx: num("sLx"), Ly: num("sLy") };
 }
-function simArgs(S, E, T) {
+function simArgs(S, E) {
   const v0 = E === undefined ? S.v0 : Math.sqrt(2 * E / S.mass);
-  return { mass: S.mass, v0, gravity: S.gravity, head: S.head, mat: S.mat, cal: S.cal, t: S.t, aEq: S.aEq, fixture: S.fixture, T: T === undefined ? S.T : T };
+  return { mass: S.mass, v0, gravity: S.gravity, head: S.head, mat: S.mat, cal: S.cal, t: S.t, aEq: S.aEq, fixture: S.fixture };
 }
 
 function checkLimits(S) {
@@ -1133,8 +1064,7 @@ function refresh() {
   $("specWarn").textContent = w.join(" "); $("specWarn").classList.toggle("on", w.length > 0);
   $("modStatus").innerHTML = MATS[S.matKey] ? moduleBadges(S) : "";
   if (MATS[S.matKey]) {
-    const tf = tempFactors(S.mat.temp, S.T);
-    $("tempInfo").textContent = `${fmt(S.T, 0)} °C: modül çarpanı ${fmt(tf.fE, 3)}, dayanım çarpanı ${fmt(tf.fS, 3)}, matris çarpanı ${fmt(tf.fM, 3)}, GIIc çarpanı ${fmt(tf.fG, 3)}. ${MODEL_NAMES[S.mat.model] || ""}.` + (tf.note ? " " + tf.note : "");
+    $("tempInfo").textContent = `${MODEL_NAMES[S.mat.model] || ""}.`;
   } else $("tempInfo").textContent = "";
   drawTower(S, null);
 }
@@ -1298,8 +1228,7 @@ const INFO_TEXT = {
   pSy: "Akma dayanımı. Metal ve polimerde hem plastik çökme yükünü hem temas bölgesindeki akmayı belirler.",
   pST: "Çekme dayanımı. Seramik ve camda plakanın kırıldığı yükü belirler.",
   pRho: "Yoğunluk. Yalnız alan yoğunluğu ve özgül emilim hesabında kullanılır, çözümü etkilemez.",
-  pModel: "Hasarın hangi bağıntıyla başlayacağını seçer: kompozitte delaminasyon, metal ve polimerde plastik çökme, seramikte kırılma.",
-  sTemp: "Numunenin deney anındaki sıcaklığı. Program bu sıcaklıkta modül, dayanım ve matris baskın özellik çarpanlarını uygular. Kullanılan literatür verisi −50 ile 70 °C arasında geçerlidir; bu aralığın dışında değer girilemez."
+  pModel: "Hasarın hangi bağıntıyla başlayacağını seçer: kompozitte delaminasyon, metal ve polimerde plastik çökme, seramikte kırılma."
 };
 function addInfoIcons() {
   Object.keys(INFO_TEXT).forEach(id => {
@@ -1319,25 +1248,6 @@ function addInfoIcons() {
   });
 }
 
-/* ===== 2.4.0: sicaklik girisini izin verilen araliga kelepceler ===== */
-function clampTemp() {
-  const el = $("sTemp");
-  if (!el) return;
-  const lo = T_SOGUK, hi = T_SICAK;
-  const fix = () => {
-    const v = parseFloat(el.value);
-    if (!isFinite(v)) return;
-    if (v < lo) el.value = lo;
-    if (v > hi) el.value = hi;
-  };
-  el.addEventListener("change", fix);
-  el.addEventListener("blur", fix);
-  el.addEventListener("input", () => {
-    const v = parseFloat(el.value);
-    el.setCustomValidity(isFinite(v) && (v < lo || v > hi)
-      ? `Sıcaklık ${lo} ile ${hi} °C arasında olmalıdır.` : "");
-  });
-}
 
 /* ===== 2.4.0: hesaplanan degerlerden hasar gorunumu ===== */
 function damageSVG(run) {
@@ -1442,7 +1352,7 @@ function renderResults(run) {
   let head = `<p style="margin:0 0 12px"><span class="mode" data-k="${modeKey(m.mode)}">${m.mode}</span>
     <span style="color:var(--muted);font-size:14px;margin-left:8px">Test ${run.id}, çözücü ${res.version}</span></p>
     <p class="numune" style="margin:0 0 12px;font-size:14px"><b>${esc(run.matName)}</b>
-    <span style="color:var(--muted)"> · numune ${fmt(S.t, 2)} mm · ${fmt(m.Ei, 2)} J · ${fmt(m.v0, 3)} m/s · ${fmt(m.T, 0)} °C · ${SHAPES.find(sh => sh.id === S.head.shape).name} uç Ø${fmt(S.head.D, 1)} mm · açıklık Ø${fmt(S.fixD || 76.2, 1)} mm</span></p>`;
+    <span style="color:var(--muted)"> · numune ${fmt(S.t, 2)} mm · ${fmt(m.Ei, 2)} J · ${fmt(m.v0, 3)} m/s · ${SHAPES.find(sh => sh.id === S.head.shape).name} uç Ø${fmt(S.head.D, 1)} mm · açıklık Ø${fmt(S.fixD || 76.2, 1)} mm</span></p>`;
   if (assumed) head += `<p class="warn on">Malzeme sabitleri varsayımdır (kaynaksız örnek). Sonuç doğrulanmış bir öngörü değildir.</p>`;
   let body;
   if (res.stopped) {
@@ -1450,7 +1360,6 @@ function renderResults(run) {
     <div class="metrics">
       ${metric("Darbe enerjisi, J", m.Ei, 2)}${metric("Darbe hızı, m/s", m.v0, 3)}
       ${metric((m.FdName || "Hasar eşiği") + " Fd, kN", m.Fd, 2)}${m.Fpen ? metric("Tıkaç kesme yükü Fp, kN", m.Fpen, 2) : ""}
-      ${metric("Numune sıcaklığı, °C", m.T, 0)}
       ${metric("Durma anındaki kuvvet, kN", res.stopped.F, 2)}${metric("Durma anı, ms", res.stopped.t, 3)}${metric("Durma anındaki çökme, mm", res.stopped.x, 3)}
     </div>
     <p class="hint">Emilen enerji, azami çökme, temas süresi ve hasar modu hesaplanmadı. Eğri durma anına kadar kısmidir.</p>`;
@@ -1461,7 +1370,6 @@ function renderResults(run) {
       ${metric("Emilim oranı Ea/Ei, %", m.ratio * 100, 1)}${metric("Azami çökme, mm", m.xmax, 2)}
       ${metric("Temas süresi, ms", m.tc, 2)}${metric("Azami kuvvet anı, ms", m.tPeak, 2)}
       ${metric("Geri sekme enerjisi, J", m.Ereb, 2)}${metric((m.FdName || "Hasar eşiği") + " Fd, kN", m.Fd, 2)}
-      ${metric("Numune sıcaklığı, °C", m.T, 0)}${metric("Modül çarpanı f_E", m.fE, 3)}${metric("Dayanım çarpanı f_S", m.fS, 3)}
       ${m.Fpen ? metric("Tıkaç kesme yükü Fp, kN", m.Fpen, 2) : ""}${metric("Süneklik indeksi", m.DI, 2)}
       ${run.areal ? metric("Alan yoğunluğu, kg/m²", run.areal, 2) + metric("Özgül emilim, J·m²/kg", m.Ea / run.areal, 2) : ""}
     </div>`;
@@ -1497,7 +1405,7 @@ function drawMain() {
   state.log.filter(r => r.show).forEach(r => {
     const col = colOf(r.color);
     sets.push({ x: r.res.series[cfg.x], y: r.res.series[cfg.y], color: col, w: lw, dash: r.res.stopped ? [4, 3] : [] });
-    leg.push(`<span><i style="background:${col}"></i>Test ${r.id}: ${esc(r.matName)}, ${fmt(r.S.t, 2)} mm, ${fmt(r.S.E, 1)} J, ${fmt(r.S.T, 0)} °C${r.res.stopped ? ", kısmi (durduruldu)" : ""}</span>`);
+    leg.push(`<span><i style="background:${col}"></i>Test ${r.id}: ${esc(r.matName)}, ${fmt(r.S.t, 2)} mm, ${fmt(r.S.E, 1)} J${r.res.stopped ? ", kısmi (durduruldu)" : ""}</span>`);
   });
   /* 2.1.0: deney eğrisi her grafikte çizilir; dört sütunlu dosyada enerji ve çökme de vardır */
   const ex = state.exp;
@@ -1697,7 +1605,7 @@ function drawSweep() {
   plot($("chFm"), pts.length ? [{ x: pts.map(p => p.E), y: pts.map(p => p.F), color: css("--ink"), w: 1.5, dots: true, dotColors: dots }] : [], { xl: "Darbe enerjisi, J", yl: "Azami kuvvet, kN", x0: 0, y0: 0, title: "Azami kuvvet", empty: "Taramayı çalıştırın" });
 }
 
-/* ===== 2.1.0: karşılaştırma, sıcaklık taraması, MC köprüsü, öz testler ===== */
+/* ===== 2.1.0: karşılaştırma, MC köprüsü, öz testler ===== */
 const CMP_COLORS = ["#4C78A8", "#2F5D8A", "#1B3A5C", "#B07AA1", "#8E5A84", "#6B3F66", "#59A14F", "#3E7D36", "#F28E2B", "#E15759", "#9C755F", "#EDC948"];
 function colOf(c) { return String(c).startsWith("--") ? css(c) : c; }
 function pushRun(S, res, color) {
@@ -1710,25 +1618,13 @@ function runCompare() {
   let n = 0, stopped = 0;
   keys.forEach((k, i) => {
     const M = MATS[k];
-    const S = { ...base, matKey: k, matName: M.name.replace(" (MC)", ""), matOrigin: M.origin, mat: { ...M.constants, model: M.model, temp: M.temp }, cal: JSON.parse(JSON.stringify(M.calibration)) };
+    const S = { ...base, matKey: k, matName: M.name.replace(" (MC)", ""), matOrigin: M.origin, mat: { ...M.constants, model: M.model }, cal: JSON.parse(JSON.stringify(M.calibration)) };
     const res = simulate(simArgs(S));
     if (res.blocked) return;
     pushRun(S, res, CMP_COLORS[i % CMP_COLORS.length]); n++; if (res.stopped) stopped++;
   });
   renderLog(); drawMain(); if (state.current) renderResults(state.current);
-  $("expStatus").textContent = `${n} malzeme ${fmt(base.E, 1)} J ve ${fmt(base.T, 0)} °C'de hesaplandı.` + (stopped ? ` ${stopped} tanesi hasar eşiğinde durdu (kalibrasyon eksik); kesikli çizgi kısmi eğridir.` : "");
-}
-function runTempSweep() {
-  const S0 = readSetup();
-  if (!MATS[S0.matKey]) { $("expStatus").textContent = "Önce malzeme seçin."; return; }
-  state.log.forEach(r => r.show = false);
-  [T_SOGUK, T_REF, T_SICAK].forEach((T, i) => {
-    const S = { ...S0, T };
-    const res = simulate(simArgs(S));
-    if (!res.blocked) pushRun(S, res, ["#2F5D8A", "#3E7D36", "#E15759"][i]);
-  });
-  renderLog(); drawMain(); if (state.current) renderResults(state.current);
-  $("expStatus").textContent = `${S0.matName}: −50, 23 ve 70 °C numune sıcaklığında hesaplandı.`;
+  $("expStatus").textContent = `${n} malzeme ${fmt(base.E, 1)} J'de hesaplandı.` + (stopped ? ` ${stopped} tanesi hasar eşiğinde durdu (kalibrasyon eksik); kesikli çizgi kısmi eğridir.` : "");
 }
 /* MC köprüsü: kabuk MC kataloğunu localStorage'a yazar (bds.mccatalog.v1, bds.mcmodel.v1). Bu çalışmanın kartları
    MC kimliğiyle eşleşirse E ve ρ MC'den güncellenir; eşleşmeyen MC malzemeleri "MC kütüphanesinden" grubuna E, ρ ve ν ile
@@ -1736,7 +1632,7 @@ function runTempSweep() {
 function mcSync() {
   let cat = null; try { cat = JSON.parse(localStorage.getItem("bds.mccatalog.v1") || "null"); } catch (e) { cat = null; }
   if (!cat || !Array.isArray(cat.materials)) return { catalog: 0, matched: 0, added: 0, incomplete: 0 };
-  let matched = 0, added = 0, eksik = 0;
+  let matched = 0, added = 0, eksik = 0; const eksikler = [];
   const ok = x => typeof x === "number" && isFinite(x) && x > 0;
   /* izotroplar MC kimliğiyle birebir; kompozitler yalnız MC'de üretilmiş tabaka/dizilim adlarıyla (lif ya da reçine bileşeni eşleşmez) */
   const RULES = [
@@ -1760,50 +1656,45 @@ function mcSync() {
     } else {
       /* 2.7.0: hasar esigi girdileri olmayan MC karti listeye eklenmez; yalniz sayilir.
          Boylece malzeme listesinde yalnizca cozulebilir, tam tanimli malzemeler bulunur. */
+      if (m.isSkip) return; /* lif ve reçine kartları plaka değildir */
       const k = "mc_" + id.replace(/[^a-z0-9_]/g, "").slice(0, 30); if (!id || MATS[k]) return;
-      const tam = ok(m.E_GPa) && ok(m.rho_kg_m3) && ok(m.nu) && ok(m.Ez_GPa) && ok(m.GIIc);
-      if (!tam) { eksik++; return; }
-      MATS[k] = { id: k, name: (m.name || id) + " (MC)", origin: "MC kartı", source: "MC kartı " + id, model: "comp", group: "mc", temp: null,
-        constants: { E: m.E_GPa, Ez: m.Ez_GPa, nu: m.nu, GIIc: m.GIIc, sy: null, sT: null, rho: m.rho_kg_m3 }, calibration: emptyCal() };
+      /* 2.10.0: MC 3.9.0 kartı türünü (isModel) ve eksik alanlarını (isMissing) taşır; metal, polimer ve seramik kartları da alınır. */
+      const model = ["comp", "metal", "cer"].includes(m.isModel) ? m.isModel : "comp";
+      const tam = ok(m.E_GPa) && ok(m.rho_kg_m3) && ok(m.nu) && (model === "comp" ? ok(m.Ez_GPa) && ok(m.GIIc) : model === "metal" ? ok(m.sy_MPa) : ok(m.sT_MPa));
+      if (!tam) { eksik++; eksikler.push({ name: m.name || id, missing: Array.isArray(m.isMissing) && m.isMissing.length ? m.isMissing : ["E, ν, ρ ve hasar eşiği girdileri (MC 3.9.0 öncesi kart)"] }); return; }
+      MATS[k] = { id: k, name: (m.name || id) + " (MC)", origin: "MC kartı", source: "MC kartı " + id, model, group: "mc",
+        constants: { E: m.E_GPa, Ez: model === "comp" ? m.Ez_GPa : null, nu: m.nu, GIIc: model === "comp" ? m.GIIc : null, sy: model === "metal" ? m.sy_MPa : null, sT: model === "cer" ? m.sT_MPa : null, rho: m.rho_kg_m3 }, calibration: emptyCal() };
       added++;
     }
   });
   fillMatSelect($("sMat").value); refresh();
-  return { catalog: cat.materials.length, matched, added, incomplete: eksik };
+  return { catalog: cat.materials.length, matched, added, incomplete: eksik, missing: eksikler };
 }
 function selfTest() {
   const R = [], ok = (n, c) => R.push({ n, ok: !!c });
   const base = { mass: 15.7, head: { shape: "hemi", D: 20, mat: "steel" }, cal: emptyCal(), t: 3, aEq: 38.1, fixture: "circle" };
-  const run = (k, E, T) => simulate({ ...base, v0: Math.sqrt(2 * E / 15.7), mat: { ...MATS[k].constants, model: MATS[k].model, temp: MATS[k].temp }, T });
+  const run = (k, E) => simulate({ ...base, v0: Math.sqrt(2 * E / 15.7), mat: { ...MATS[k].constants, model: MATS[k].model } });
   ok("12 çalışma malzemesi yüklü", Object.values(MATS).filter(m => m.group === "study").length === 12);
   ok("Düzen kütlesi 2E/v² ile 15,7 kg", Math.abs(2 * 100 / 3.57 ** 2 - 15.7) < 0.05);
-  const ti = run("st_ti", 5, 23); ok("Ti6Al4V 5 J elastik, durmadan biter", !ti.blocked && !ti.stopped && ti.m.mode.startsWith("Elastik"));
+  const ti = run("st_ti", 5); ok("Ti6Al4V 5 J elastik, durmadan biter", !ti.blocked && !ti.stopped && ti.m.mode.startsWith("Elastik"));
   ok("Ti 5 J: Thornton temasında kalıcı iz enerji emer (%1 ile %50 arası)", ti.m && ti.m.ratio > 0.01 && ti.m.ratio < 0.5);
-  const sio = simulate({ ...base, v0: Math.sqrt(2 * 0.05 / 15.7), mat: { ...MATS.st_sio2.constants, model: "cer", temp: null }, T: 23 });
+  const sio = simulate({ ...base, v0: Math.sqrt(2 * 0.05 / 15.7), mat: { ...MATS.st_sio2.constants, model: "cer" } });
   ok("Seramikte temas elastik kalır (Thornton yalnız metal ve polimer)", sio.m && !sio.stopped && sio.m.mode.startsWith("Elastik") && sio.m.ratio < 0.05);
-  const udK = simulate({ ...base, v0: Math.sqrt(2 * 20 / 15.7), mat: { ...MATS.st_ud.constants, model: "comp", temp: MATS.st_ud.temp }, cal: MATS.st_ud.calibration, T: 23 });
+  const udK = simulate({ ...base, v0: Math.sqrt(2 * 20 / 15.7), mat: { ...MATS.st_ud.constants, model: "comp" }, cal: MATS.st_ud.calibration });
   ok("T300 UD LS-DYNA kalibrasyonuyla 20 J durmadan biter", !udK.blocked && !udK.stopped);
   const soft = { tauP: 30, dmax: 0.3, pDmg: 1, a0Base: 0.5, a0Slope: 0.3, beta: 5, kDecay: 5, fres: 0.5, kUnload: 0.1 }, cs = emptyCal();
   Object.keys(soft).forEach(k => cs[k] = { value: soft[k], source: "öz test" });
-  const pa = simulate({ ...base, v0: Math.sqrt(2 * 40 / 15.7), mat: { ...MATS.st_pa6.constants, model: "metal", temp: null }, cal: cs, T: 23 });
+  const pa = simulate({ ...base, v0: Math.sqrt(2 * 40 / 15.7), mat: { ...MATS.st_pa6.constants, model: "metal" }, cal: cs });
   ok("Yumuşak boşaltmada plaka depoladığından fazla enerji geri vermez (Ea > 0)", pa.m && pa.m.Ea > 0);
-  const hy = run("st_hyb", 20, 23); ok("HYB01 20 J eşikte durur (kalibrasyon yok)", hy.stopped && hy.stopped.code === "Fd");
-  const sic = run("st_sic", 20, 23); ok("SiC eşiği Roark kırılma yükü", sic.m && sic.m.FdName.startsWith("Kırılma"));
-  const al = run("st_al", 20, 23); ok("Al eşiği π σy t² / 2 = 4,58 kN (2π M0, Tresca)", al.m && Math.abs(al.m.Fd - Math.PI * 324 * 9 / 2000) < 0.01);
-  const gA = simulate({ ...base, v0: Math.sqrt(2 * 20 / 15.7), mat: { ...MATS.st_ud.constants, model: "comp", temp: MATS.st_ud.temp }, cal: MATS.st_ud.calibration, T: 23, gravity: false });
+  const hy = run("st_hyb", 20); ok("HYB01 20 J eşikte durur (kalibrasyon yok)", hy.stopped && hy.stopped.code === "Fd");
+  const sic = run("st_sic", 20); ok("SiC eşiği Roark kırılma yükü", sic.m && sic.m.FdName.startsWith("Kırılma"));
+  const al = run("st_al", 20); ok("Al eşiği π σy t² / 2 = 4,58 kN (2π M0, Tresca)", al.m && Math.abs(al.m.Fd - Math.PI * 324 * 9 / 2000) < 0.01);
+  const gA = simulate({ ...base, v0: Math.sqrt(2 * 20 / 15.7), mat: { ...MATS.st_ud.constants, model: "comp" }, cal: MATS.st_ud.calibration, gravity: false });
   ok("Yerçekimi kapalıyken emilen enerji darbe enerjisini aşmaz", gA.m && gA.m.Ea <= gA.m.Ei + 1e-9);
-  const c = tempFactors(MATS.st_hyb.temp, 70), w = tempFactors(MATS.st_hyb.temp, -50);
-  ok("HYB01 70 °C'de yumuşar, −50 °C'de sertleşir (literatür çarpanları)", Math.abs(c.fE - 0.93) < 1e-9 && Math.abs(w.fS - 1.20) < 1e-9);
-  ok("23 °C çarpanı 1", tempFactors(MATS.st_hyb.temp, 23).fE === 1);
-  ok("Ara sıcaklık doğrusal (PA6 46,5 °C modül 0,65)", Math.abs(tempFactors(MATS.st_pa6.temp, 46.5).fE - 0.65) < 1e-9);
-  const tiH = run("st_ti", 5, 70), tiC = run("st_ti", 5, 23); ok("70 °C'de Ti plastik çökme eşiği düşer", tiH.m.Fd < tiC.m.Fd);
-  ok("Sıcaklık aralık dışı engellenir (−50 ile 70 °C)", run("st_hyb", 10, 90).blocked && run("st_hyb", 10, -60).blocked);
-  ok("T300 UD GIIc sıcakta azalır, soğukta artar (Asp 1998, s. 967: mod II kritik enerji boşalma hızı sıcaklıkla düşer)",
-     tempFactors(MATS.st_ud.temp, 70).fG < 1 && tempFactors(MATS.st_ud.temp, -50).fG > 1);
-  const e1 = run("st_ti", 2, 23), e2 = run("st_ti", 8, 23); ok("Enerji artınca tepe kuvvet artar", e2.m.Fmax > e1.m.Fmax);
+  const e1 = run("st_ti", 2), e2 = run("st_ti", 8); ok("Enerji artınca tepe kuvvet artar", e2.m.Fmax > e1.m.Fmax);
   return { passed: R.filter(r => r.ok).length, total: R.length, results: R };
 }
-window.DARBE_API = Object.freeze({ version: APP_VERSION, simulate, tempFactors, mcSync, selfTest, runCompare, runTempSweep, readSetup, simArgs, get MATS() { return MATS; }, get state() { return state; } });
+window.DARBE_API = Object.freeze({ version: APP_VERSION, simulate, mcSync, selfTest, runCompare, readSetup, simArgs, get MATS() { return MATS; }, get state() { return state; } });
 
 init();
 renderLog();
