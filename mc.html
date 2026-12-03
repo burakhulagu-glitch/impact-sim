@@ -1909,8 +1909,9 @@ function U(k,def){ if(S.ui[k]===undefined) S.ui[k]=def; return S.ui[k]; }
 function setU(k,v){ S.ui[k]=v; save(); }
 
 // ============ VAKA KAYDI ALTYAPISI ============
-const APP_VERSION='4.4.2', APP_BUILD='2026-12-03';
+const APP_VERSION='4.5.0', APP_BUILD='2026-12-03';
 const CHANGELOG=[
+ {v:'4.5.0',d:'2026-12-03',items:['Tek tabaka plaka sayfası: malzeme ve kalınlık seçilir; değerler, IS de aç ve LS DYNA dosyası tek ekranda','Laminat Darbe (IS) bölümüne aktarılır (CLT ile eşdeğer plaka değerleri ve kalınlık)','LS-DYNA ya aktar ekranının adı Sonuçları göster oldu','Sol ağaçta katman yerleşimi kat sayısını gösterir']},
  {v:'4.4.2',d:'2026-12-03',items:['Katman dizisi plakaya konmadıysa uyarı ve Plakaya koy düğmesi','3B modelde katlar açıya göre renklenir']},
  {v:'4.4.1',d:'2026-12-03',items:['Örneklerde ve hazır tabaka eklemede kat kalınlıklarının örnek değer olduğu yazıldı']},
  {v:'4.4.0',d:'2026-12-03',items:['Katman yerleşimi: toplam kat sayısı ve toplam kalınlık, kesit çizimi; hızlı eklemede fazladan kat eklenmesi düzeltildi; malzeme ve bölge seçilerek eklenir','3B katman modeli: üst üste binen iç yüzler ve hücre başına lif çizgileri kaldırıldı','Örnekler kaynaklı tabakalarla (Daniel ve Ishai 2006; Hazzard 2018); Genel plaka örneği çalışır','LS-DYNA ya aktar: malzeme ve katman kartları ekranda tablo, .k dosyası indirilir','Örnek şeridi ve 4 adımlı rehber sadeleştirildi']},
@@ -5588,6 +5589,65 @@ function stkPlace(id){ const A=S.acp; if(!A.oss.length) ossAdd(); const o=A.stac
        :`<div class="errbox" style="margin-top:8px;font-size:.9rem"><b>Bu dizi henüz plakada değil.</b> ${expandRef('stk:'+st.id,0).length} kat, ${fx(seqThick('stk:'+st.id),3)} mm. <button class="btn sm" style="margin-left:8px" onclick="stkPlace('${st.id}')">Plakaya koy</button></div>`); }); }catch(e){ console.error(e); } }; }
 // katlar açıya göre renklenir (aynı malzemeden katlar ayırt edilir); kullanıcı değiştirirse o kalır
 { const o=lam3State; lam3State=function(){ const st=o.apply(this,arguments); if(st&&!st.c442){ st.color='ang'; st.c442=true; } return st; }; }
+
+// ============ 4.5.0: tek tabaka plaka sayfası, laminatın IS'e aktarılması, "Sonuçları göster" ============
+// sol ağaçta katman yerleşimi satır değil kat sayısını gösterir
+{ const o=RENDER.acp; RENDER.acp=function(){ const r=o.apply(this,arguments); try{ const A=S.acp, kat=A.mplies.reduce((s,p)=>s+expandRef(p.ref,0).length*p.n,0); const a=[...document.querySelectorAll('.acp .tree a')].find(x=>/lamNode\('mp'\)/.test(x.getAttribute('onclick')||'')); if(a){ const sp=a.querySelector('span'); if(sp) sp.textContent=kat?kat+' kat':'0'; } }catch(e){ console.error(e); } return r; }; }
+{ const i=ACPNODES.findIndex(x=>x&&x[0]==='dyna'); if(i>=0) ACPNODES[i]=['dyna','Sonuçları göster']; }
+// laminatın IS girdileri: E düzlem içi (Ex+Ey)/2 (CLT), ν = νxy, Ez kalınlık yönünde seri bağlı (Reuss), GIIc katlardaki en küçük kaynaklı değer
+function lamISData(){ const A=S.acp; let sol=null; try{ sol=acpSolve(); }catch(e){ return null; } const zs=sol.zones.filter(z=>z.plies.length&&z.lam); if(!zs.length) return null;
+  const z=zs.reduce((a,b)=>b.area>a.area?b:a), L=z.lam, miss=[]; const mats=[...new Set(z.plies.map(q=>q.mat))].map(id=>S.mats.find(x=>x.id===id)).filter(Boolean);
+  let sInv=0; z.plies.forEach(q=>{ const m=S.mats.find(x=>x.id===q.mat), E3=m&&m.eng&&m.eng.E3; if(E3>0) sInv+=q.t/E3; else miss.push('Ez ('+(m?m.name:'?')+')'); });
+  let g=null, gm=null; mats.forEach(m=>{ const n=isNeedsMat(m); if(!(n.GIIc>0)) miss.push('GIIc ('+m.name+')'); else if(g===null||n.GIIc<g){ g=n.GIIc; gm=m; } });
+  const d=gm?dynNorm(gm.dyn):null, gsrc=d&&d.intf&&d.intf.prov&&d.intf.prov.source||'', on=(String(gsrc).match(/Ölçüldüğü malzeme:\s*([^.]+(?:\.\d+[^.]*)?)\./)||[])[1];
+  const angs='['+z.plies.map(q=>fx(q.ang,0)).join('/')+']';
+  return {zone:z.id,nZones:zs.length,t:z.t,n:z.plies.length,angs,mats,E:(L.Ex+L.Ey)/2,Ex:L.Ex,Ey:L.Ey,nu:L.nuxy,Ez:sInv>0?z.t/sInv:null,rho:L.rho,GIIc:g,gsrc,gOn:on?on.trim():'',gProxy:!!on&&!(gm&&gm.srcPly==='hb26'),miss,
+    name:'Laminat '+angs+' '+mats.map(m=>m.name).join(' + ')}; }
+{ const o=window.MC_BRIDGE; window.MC_BRIDGE=function(){ const b=o(); try{ const L=lamISData(); if(L){ const ok=v=>v>0&&isFinite(v);
+   b.catalog.materials.push({id:'mcl_lam',name:L.name+', '+fx(L.t,3)+' mm',E_GPa:+L.E.toPrecision(6),Ez_GPa:ok(L.Ez)?+L.Ez.toPrecision(6):null,nu:+L.nu.toPrecision(6),rho_kg_m3:+(L.rho*1000).toPrecision(6),GIIc:ok(L.GIIc)?L.GIIc:null,t_mm:L.t,isModel:'comp',isMissing:L.miss,
+     srcNote:'MC laminatı, klasik laminat teorisi: E = (Ex + Ey)/2, ν = νxy, Ez kalınlık yönünde seri bağlı katlar; '+L.n+' kat, '+fx(L.t,3)+' mm',GIIc_src:L.gsrc,GIIc_on:L.gOn,GIIc_proxy:L.gProxy,sourceStatus:'computed'}); } }catch(e){ console.error(e); } return b; }; }
+function lamToIS(){ const L=lamISData(); if(!L){ toast('Önce Katman yerleşimi ekranında katları plakaya koyun'); return; } if(L.miss.length){ toast('Darbe (IS) için eksik: '+L.miss.join(', ')); return; } try{ localStorage.setItem('bds.isOpenT',String(L.t)); }catch(e){} isOpenFromMC('mcl_lam'); }
+{ const o=isOpenFromMC; isOpenFromMC=function(id,t){ try{ if(t>0) localStorage.setItem('bds.isOpenT',String(t)); }catch(e){} return o(id); }; }
+// "Sonuçları göster": IS kutusu en üstte, dosya düğmesi yeniden adlandırılır
+{ const o=ACPR.dyna; ACPR.dyna=function(){ o(); try{ const body=$('acpbody'), h=body.querySelector('h3'); if(h&&/LS-DYNA/.test(h.firstChild&&h.firstChild.textContent||'')) h.firstChild.textContent='Sonuçlar ';
+   const sm=h&&h.querySelector('small'); if(sm) sm.textContent='katlar, malzemeler ve dosyalar'; const bt=body.querySelector('button[onclick^="offerFile(\'b3d_laminat.k\'"]'); if(bt) bt.innerHTML=BI.dl+'LS DYNA girdi dosyası (.k)';
+   const gd=body.querySelector('.sdguide'); if(gd) gd.innerHTML='Aşağıda plakanın her katı ve her malzemenin değerleri yazılıdır. Tablolardaki "LS DYNA alanı" sütunu değerin LS DYNA kartında hangi alana yazılacağını gösterir. Dosyada ağ yoktur: plakayı LS PrePost\'ta ağlayıp elemanları PART kimliklerine atayın. Katman açıları elemanın yerel x eksenine göredir (AOPT = 0).';
+   body.querySelectorAll('th').forEach(t=>{ if(t.textContent==='LS-DYNA alanı') t.textContent='LS DYNA alanı'; });
+   const L=lamISData(); if(!L) return; const r=(a,b,c)=>`<tr><td>${a}</td><td class="mono">${b}</td><td>${c}</td></tr>`;
+   const card=document.createElement('div'); card.className='card'; card.style.marginBottom='16px';
+   card.innerHTML=`<h3>Darbe (IS) için plaka değerleri <small>${L.nZones>1?'en büyük alanlı bölge '+L.zone+'; ':''}${L.n} kat, ${fx(L.t,3)} mm</small></h3>
+    <table class="list"><tr><th>Büyüklük</th><th>Değer</th><th>Nasıl bulundu</th></tr>${r('E (GPa)',fx(L.E,3),'düzlem içi (Ex + Ey)/2, Ex = '+fx(L.Ex,2)+', Ey = '+fx(L.Ey,2)+' (klasik laminat teorisi)')}${r('Ez (GPa)',L.Ez?fx(L.Ez,3):'<span class="bad">yok</span>','katların E3 değerleri kalınlık yönünde seri bağlı')}${r('ν',fx(L.nu,4),'νxy (klasik laminat teorisi)')}${r('ρ (kg/m³)',fx(L.rho*1000,0),'katların kalınlığa göre ortalaması')}${r('GIIc (J/m²)',L.GIIc?fx(L.GIIc,0):'<span class="bad">yok</span>',L.GIIc?'katlardaki en küçük değer'+(L.gProxy?'; yaklaşık: '+esc(L.gOn)+' üzerinde ölçülmüş':''):'katlardan birinde eksik')}${r('Kalınlık (mm)',fx(L.t,3),'katların toplamı')}</table>
+    <p class="note" style="margin:8px 0">IS plakayı izotrop eşdeğer plaka olarak çözer: katman açıları ve istif sırası yalnız yukarıdaki değerlere girer, hesapta ayrıca yer almaz.</p>
+    ${L.miss.length?`<div class="errbox" style="font-size:.9rem"><b>Darbe (IS) için eksik:</b> ${L.miss.map(esc).join(', ')}. "Kaydettiğim malzemeler" ekranında tamamlayın.</div>`:`<button class="btn" onclick="lamToIS()">Bu plakayı Darbe (IS) bölümünde aç</button>`}`;
+   const first=body.querySelector('.card'); if(first) first.before(card); else body.prepend(card); }catch(e){ console.error(e); } }; }
+// ---- Tek tabaka plaka: tek malzeme, tek kalınlık, tek ekran
+function tekSrc(v){ if(!v) return null; const [k,id]=v.split(':'); return k==='lib'?S.lib.find(x=>x.id===id):S.mats.find(x=>x.id===id); }
+function tekISNeeds(v,m){ return v.startsWith('lib:')?isNeedsIso(m):isNeedsMat(m); }
+function tekK(v,m,t){ const d=dynaMatData(m,1), iso=/MAT_ELASTIC|MAT_PLASTIC/.test(d.card); const L=['*KEYWORD','$ B3D Material Creator '+APP_VERSION+', tek tabaka plaka, '+fx(t,3)+' mm','$ Birim sistemi: mm, s, ton, N, MPa','$ Ag bu dosyada yoktur; plakayi LS PrePost ta aglayin ve elemanlari PART 1 e atayin.','$ Malzeme: '+asciiTR(m.name)];
+  if(d.src) L.push('$ Kaynak: '+asciiTR(d.src).slice(0,200)); L.push(...d.kw);
+  if(iso) L.push('*SECTION_SHELL','$#   secid    elform      shrf       nip     propt','         1         2  0.833333         5       1.0','$#      t1        t2        t3        t4',dyRow([t,t,t,t]),'*PART','Plaka','$#     pid     secid       mid',dyRow(['1','1','1']));
+  else L.push('*PART_COMPOSITE','Plaka','$#     pid    elform      shrf      nloc     marea      hgid      irid',dyRow(['1','2',0.833333,0,0,'0','0']),'$#    mid1    thick1        b1     tmid1',dyRow(['1',t,0,null]));
+  L.push('*END'); return {d,text:L.join('\n')+'\n'}; }
+RENDER.tek=function(){ const f=U('tek',{v:'',t:''}); const sol=S.lib.filter(x=>x.cat==='solid'&&x.iso===true), mats=S.mats.filter(m=>matKindOf(m)!=='cell'&&!matUsable(m));
+  const opt=(v,n)=>`<option value="${v}" ${f.v===v?'selected':''}>${esc(n)}</option>`;
+  const m=tekSrc(f.v), t=parseFloat(String(f.t).replace(',','.'));
+  let res='';
+  if(m&&t>0){ const n=tekISNeeds(f.v,m), K=tekK(f.v,m,t), rho=(m.rho||0);
+    res=`<div class="card" style="margin-top:16px"><h3>Sonuçlar <small>${esc(m.name)}, ${fx(t,3)} mm</small></h3>
+     <div class="grid g2"><div><table class="list"><tr><th>Özellik</th><th>LS DYNA alanı</th><th>Değer</th><th>Birim</th></tr>${K.d.rows.map(r=>`<tr><td>${esc(r[0])}</td><td class="mono">${r[1]}</td><td class="mono">${r[2]>0||r[2]===0?dk(r[2]).trim():'<span class="bad">yok</span>'}</td><td>${r[3]}</td></tr>`).join('')}
+       <tr><td>Alan ağırlığı</td><td></td><td class="mono">${fx(rho*t*1000,0)}</td><td>g/m²</td></tr></table>
+       ${K.d.miss.length?`<p class="note" style="margin:6px 0 0"><b>LS DYNA dosyasında boş kalanlar:</b> ${K.d.miss.map(esc).join('; ')}.</p>`:''}
+       ${K.d.src?`<details class="sd" style="margin-top:6px"><summary>Kaynak</summary><span class="note">${esc(K.d.src)}</span></details>`:''}</div>
+      <div>${n.ok?`<div class="sdguide"><b>Darbe (IS) için hazır.</b> Malzeme ve ${fx(t,3)} mm kalınlık IS'e birlikte geçer.<div style="margin-top:8px"><button class="btn" onclick="isOpenFromMC('${f.v.startsWith('lib:')?esc(m.id):mcRowId(m)}',${t})">Darbe (IS) bölümünde aç</button></div></div>`
+          :`<div class="errbox" style="font-size:.9rem"><b>Darbe (IS) için eksik:</b> ${n.missing.map(x=>esc(String(x).replace(/\s*\(.*$/,''))).join(', ')}. ${f.v.startsWith('lib:')?'Kartı "Hazır malzemeler" ekranında tamamlayın.':`<button class="btn sm" onclick="S.ui.matSel='${m.id}';go('mats')">Malzemeyi düzenle</button>`}</div>`}
+       <div style="margin-top:12px"><button class="btn sec" onclick="offerFile('b3d_tek_tabaka.k',tekK('${f.v}',tekSrc('${f.v}'),${t}).text,'text/plain')">${BI.dl}LS DYNA girdi dosyası (.k)</button></div>
+       <details class="sd" style="margin-top:10px"><summary>Dosyanın içeriğini göster</summary><pre class="mono" style="font-size:.78rem;overflow:auto;max-height:360px;background:#0f1b2a;color:#e8eef5;padding:10px;border-radius:8px">${esc(K.text)}</pre></details></div></div></div>`; }
+  $('page').innerHTML=`<div class="card"><h3>Tek tabaka plaka <small>tek malzeme, tek kalınlık</small></h3>
+   <p class="note" style="margin-top:0">Metal, seramik, polimer veya kaydettiğiniz bir kompozit tabakadan tek katlı plaka. Katman dizisi kurmanız gerekmez.</p>
+   <div class="row" style="align-items:flex-end"><div class="fld" style="flex:2"><label for="tekv">1. Malzeme</label><select id="tekv" onchange="S.ui.tek.v=this.value;save();setTimeout(RENDER.tek,0)"><option value="">Seçin</option>${sol.length?`<optgroup label="Kaynaklı katı malzemeler">${sol.map(x=>opt('lib:'+x.id,x.name)).join('')}</optgroup>`:''}${mats.length?`<optgroup label="Kaydettiğim malzemeler">${mats.map(x=>opt('mat:'+x.id,x.name)).join('')}</optgroup>`:''}</select></div>
+   <div class="fld" style="flex:1"><label for="tekt">2. Kalınlık (mm)</label><input id="tekt" type="text" inputmode="decimal" value="${esc(f.t||'')}" placeholder="örnek 3" onchange="S.ui.tek.t=this.value;save();setTimeout(RENDER.tek,0)"></div></div>
+   ${!m?'<p class="note">Malzemeyi seçin.</p>':!(t>0)?'<p class="note">Kalınlığı mm olarak girin.</p>':''}</div>${res}`; };
+{ const i=PAGES.findIndex(p=>p.id==='lam'); if(i>=0&&!PAGES.some(p=>p.id==='tek')) PAGES.splice(i,0,{id:'tek',t:'Tek tabaka plaka',s:'Tek malzemeden, tek katlı plaka: malzeme ve kalınlık seçin; değerleri görün, IS\'te açın veya LS DYNA dosyası alın.'}); if(typeof ICON==='object'&&!ICON.tek) ICON.tek=ICON.solid||ICON.mats; }
 
 // ============ Başlat ============
 function migrate(src){ if(!S.ui) S.ui={}; if(!S.ver||S.ver<2){ if(S.ui.wov&&S.ui.wov.shape==='ellipse') S.ui.wov.shape='sine'; S.ver=2; }
