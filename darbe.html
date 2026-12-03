@@ -227,6 +227,7 @@ button.danger{border-color:var(--red);color:var(--red)}
           <label class="f wide"><span>Bağlama düzeni</span><select id="sFix"></select></label>
           <label class="f" id="fixDBox"><span>Açıklık çapı, mm</span><input type="number" id="sFixD" step="1" min="10"></label>
           <label class="f"><span>Numune sıcaklığı, °C (−50 ile 70 arası)</span><input type="number" id="sTemp" step="1" min="-50" max="70" value="23" title="Numunenin deney anındaki sıcaklığı. Program bu sıcaklıkta modül, dayanım ve matris baskın özellik çarpanlarını uygular. Kullanılan literatür verisi −50 ile 70 °C arasında geçerlidir; bu aralığın dışında değer girilemez."></label>
+          <label class="f" title="Açıkken vurucunun ağırlığı temas boyunca etkir (gerçek düşen ağırlık deneyi). LS-DYNA modeliyle karşılaştırırken kapatın: LS-DYNA modelinde yerçekimi yüklemesi yoktur."><span>Yerçekimi (temas boyunca)</span><input type="checkbox" id="sGrav" checked></label>
           <div class="f wide"><span>Sıcaklık çarpanları (23 °C'ye göre)</span><span id="tempInfo" class="hint" style="margin:0"></span></div>
         </div>
         <p class="warn on" id="matOrigin"></p>
@@ -331,6 +332,7 @@ button.danger{border-color:var(--red);color:var(--red)}
         <details class="model" style="margin-top:14px">
           <summary>Model nasıl hesaplıyor</summary>
           <p>Vurucu tek serbestlik dereceli kütle olarak ele alınır, hareket denklemi 0,5 µs adımla çözülür. Numune kütlesizdir ve yarı statik yanıt verir; plaka ataleti ihmal edilir.</p>
+          <p>Yerçekimi kutusu açıkken vurucunun ağırlığı temas boyunca etkir; kapalıyken hareket denklemi yalnız temas kuvvetini içerir. LS-DYNA modelinde yerçekimi yüklemesi olmadığı için LS-DYNA ile karşılaştırmalar kapalı çözülür.</p>
           <p>Kaynaklı bağıntılar: küre temasında Hertz (Johnson, Contact Mechanics, 1985); düz ve konik uçta Sneddon (1965); kompozitte etkin temas modülü ve boşaltma üssü 2,5 için Yang ve Sun (1982) ile Tan ve Sun (1985); ankastre dairesel plakanın merkez yüklü eğilmesi için Timoshenko ve Woinowsky Krieger (1959); membran terimi ve temas ile plakanın seri bağlanması için Shivakumar, Elber ve Illg (1985); delaminasyon eşiği için Davies ve Zhang (1995).</p>
           <p>Delaminasyon eşiği aşıldıktan sonraki rijitlik kaybı, kalıcı ezilme, tıkaç kesmesi, perforasyon ve hız düzeltmesi kaynaksız fenomenolojik biçimlerdir. Katsayıları malzeme sabiti değil, model kalibrasyon parametreleridir; girilmezse hesap eşik noktasında durur ve nedeni gösterilir.</p>
         </details>
@@ -357,7 +359,13 @@ button.danger{border-color:var(--red);color:var(--red)}
    [D732] ASTM D732: zımba kesme dayanımı tanımı tau = F/(pi D t)
    [TH]  Thornton (1997) J Appl Mech 64:383: elastik-tam plastik küre teması (metal ve polimer, 2.3.0)
 */
-const SOLVER_VERSION = "2.6.0";
+/* 2.7.0 (2 Aralık 2026):
+   1) Yerçekimi seçeneği: P.gravity === false iken vurucu ivmesinde g kullanılmaz (a = −F/m) ve emilen enerji
+      üst sınırı Ei olur. LS-DYNA modelinde *LOAD_BODY yoktur; LS-DYNA ile karşılaştırmalar yerçekimi kapalı çözülür.
+      Arayüzde varsayılan açıktır (gerçek düşen ağırlık deneyi).
+   2) Metal plastik çökme yükü: Tresca akma ölçütüyle ankastre dairesel plakanın merkez yükte limit yükü
+      P = 2π M0 = π σy t² / 2, M0 = σy t² / 4 (Schumann, Q. Appl. Math. 16 (1958) 61). 2.6.0'daki 4π M0 değeri düzeltildi. */
+const SOLVER_VERSION = "2.7.0";
 const f2 = (v) => v.toFixed(2).replace(".", ",").replace(/-/g, "−");
 const G = 9.81;
 
@@ -428,7 +436,7 @@ function contactLaw(head, Estar) {
 /* P: { mass kg, v0 m/s, head:{shape,D mm,angle derece,mat}, mat:{E,Ez GPa, nu, GIIc J/m²}, cal, t mm, aEq mm, fixture:"circle"|"rect" } */
 /* 2.1.0: numune sıcaklığı. Yalnız numune sıcaklığı değişir; vurucu oda sıcaklığındadır.
    Kompozit ve polimer: Gibson ve diğ. (2006) tanh biçimi P(T) = (Pu+Pr)/2 − (Pu−Pr)/2 · tanh(k (T − Tg')),
-     J. Compos. Mater. 40:1, doi:10.1177/0021998305055543. Oran r = Pr/Pu, k ve Tg' kartta (varsayım, kaynak alanında yazılı).
+     J. Compos. Mater. 40 (7) 639-658, doi:10.1177/0021998305055543. Oran r = Pr/Pu, k ve Tg' kartta (varsayım, kaynak alanında yazılı).
      Çarpan 23 °C değerine göre normalize edilir: f(T) = g(T)/g(23). E, Ez ve eşik dayanımına uygulanır; GIIc sabit tutulur.
    Metal: Johnson ve Cook (1983) ısıl yumuşama σ(T) = σ_ref (1 − T*^m), T* = (T − Tr)/(Tm − Tr); E için doğrusal
      dE/dT katsayısı (kartta). Tr = 23 °C. 23 °C altında T* = 0 alınır (soğukta pekleşme modellenmez, not düşülür).
@@ -493,6 +501,7 @@ function simulate(P) {
   if (errors.length) return { blocked: true, errors, version: SOLVER_VERSION };
 
   const m = P.mass, v0 = P.v0;
+  const g = P.gravity === false ? 0 : G;                                            // 2.7.0
   const t = P.t / 1000, a = P.aEq / 1000;
   const E = mat.E * 1e9, Ez = mat.Ez * 1e9, nu = mat.nu;
   const Dp = E * t ** 3 / (12 * (1 - nu * nu));
@@ -504,11 +513,11 @@ function simulate(P) {
   const cl = contactLaw(P.head, Estar);
   /* 2.1.0: hasar eşiği malzeme türüne göre
      comp : Davies ve Zhang (1995) delaminasyon eşiği [D]
-     metal: ankastre dairesel plakanın merkez yükte plastik çökme yükü P = 4π M0 = π σy t² (Jones, Structural Impact, 1989, Bölüm 2)
+     metal: ankastre dairesel plakanın merkez yükte plastik çökme yükü P = 2π M0 = π σy t² / 2, Tresca (Schumann 1958) [2.7.0]
      cer  : Roark, ankastre dairesel plaka merkez yük, σmaks = 3P(1+ν)/(2π t²) ln(a/r0') = T, r0' = √(1,6 r0² + t²) − 0,675 t
             (Young ve Budynas, Roark's Formulas for Stress and Strain, 7. baskı, Tablo 11.2); r0 = uç yarıçapının yarısı (sabit temas yarıçapı varsayımı) */
   let Fd, FdName;
-  if (model === "metal") { Fd = Math.PI * mat.sy * 1e6 * t * t; FdName = "Plastik çökme yükü"; }
+  if (model === "metal") { Fd = Math.PI * mat.sy * 1e6 * t * t / 2; FdName = "Plastik çökme yükü"; }
   else if (model === "cer") {
     const r0 = Math.min(P.head.D / 4000, 0.5 * a), r0p = r0 < 1.7 * t ? Math.sqrt(1.6 * r0 * r0 + t * t) - 0.675 * t : r0;
     Fd = 2 * Math.PI * t * t * mat.sT * 1e6 / (3 * (1 + nu) * Math.log(a / r0p)); FdName = "Kırılma yükü (Roark)";
@@ -576,7 +585,7 @@ function simulate(P) {
   const rec = () => { out.t.push(time * 1000); out.F.push(F / 1000); out.x.push(x * 1000); out.v.push(v); out.E.push(Eabs); };
   while (time < tMax) {
     if (step % recEvery === 0) rec();
-    const acc = G - F / m;
+    const acc = g - F / m;
     const vn = v + acc * dt, xn = x + vn * dt, Fn = force(xn);
     Eabs += 0.5 * (F + Fn) * (xn - x);
     x = xn; v = vn; F = Fn; time += dt; step++;
@@ -630,7 +639,7 @@ function simulate(P) {
   if (!stopped && time >= tMax) stopped = { code: "tmax", t: time * 1000, x: x * 1000, F: F / 1000, msg: "Temas 80 ms içinde bitmedi; sonuç tamamlanmadı." };
 
   const Ei = 0.5 * m * v0 * v0;
-  const base = { Ei, v0, Fd: Fd / 1000, FdName, model, T: isFinite(P.T) ? P.T : T_REF, fE: TF.fE, fS: TF.fS, fM: TF.fM, fG: TF.fG, Fpen: Fpen ? Fpen / 1000 : null, Kb: Kb / 1e6 };
+  const base = { Ei, v0, gravity: g > 0, Fd: Fd / 1000, FdName, model, T: isFinite(P.T) ? P.T : T_REF, fE: TF.fE, fS: TF.fS, fM: TF.fM, fG: TF.fG, Fpen: Fpen ? Fpen / 1000 : null, Kb: Kb / 1e6 };
   if (stopped) {
     return { blocked: false, stopped, series: out, notes, version: SOLVER_VERSION,
       modules: { damage: damageOK, perf: perfOK, rate: !!rateGiven },
@@ -643,7 +652,7 @@ function simulate(P) {
   else if (reachedPen) mode = model === "comp" ? "Lif kırılması ve delaminasyon" : model === "metal" ? "Tıkaç kesmesi başladı (Fp aşıldı)" : "Kırılma ve tıkaç oluşumu";
   else if (exceededFd) mode = model === "metal" ? "Plastik çökme (Fd aşıldı)" : model === "cer" ? "Çatlama (Fd aşıldı)" : "Delaminasyon (Fd aşıldı)";
   else mode = "Elastik yanıt (Fd aşılmadı)";
-  const Ea = Math.max(0, Math.min(Eabs, Ei + m * G * xmax));
+  const Ea = Math.max(0, Math.min(Eabs, Ei + m * g * xmax));
   return {
     blocked: false, stopped: null, series: out, notes, version: SOLVER_VERSION,
     modules: { damage: damageOK, perf: perfOK, rate: !!rateGiven },
@@ -695,7 +704,9 @@ const FIXTURES = [
   { id: "custom", name: "Özel dairesel açıklık", d: 50, Lx: 100, Ly: 100 }
 ];
 
-const APP_VERSION = "2.7.2";
+/* 2.9.0 (2 Aralık 2026): çözücü 2.7.0 (yerçekimi seçeneği, metalde 2π M0); arayüzde "Yerçekimi" kutusu;
+   PA6 akma dayanımı 60 MPa (Shen ve diğ. 2021, Tablo 1; LS-DYNA kartıyla aynı); çalışma malzemeleri yeniden kalibre edildi. */
+const APP_VERSION = "2.9.0";
 
 /* Genel temel malzemeler. Değerler kaynaksız örnek değerlerdir: varsayım etiketi taşır,
    doğrulanmış literatür değeri değildir. Model kalibrasyon parametreleri boştur (null). */
@@ -707,15 +718,17 @@ const BASE_MATS = {
   aramid: { name: "Aramid/epoksi dokuma (genel örnek)", origin: "varsayım", source: ASSUMPTION, constants: { E: 25, Ez: 6, nu: 0.20, rho: 1300, GIIc: 1500 } },
   blank: { name: "Boş malzeme (tüm değerleri siz girin)", origin: "kullanıcı", source: "", model: "comp", constants: { E: null, Ez: null, nu: null, rho: null, GIIc: null } }
 };
-/* 2.1.0: bu çalışmanın 12 malzemesi, MC kartları (06_Kaynak_Veriler).
+/* 2.8.0: kompozit malzemelerin E, Ez, ν ve ρ değerleri MC'nin laminat modülünün
+   çıktısından alınır (MC tabaka kartı -> MC laminat -> bu kart). GIIc varsayım kalır.
+   2.1.0: bu çalışmanın 12 malzemesi, MC kartları (06_Kaynak_Veriler).
    E ve ρ: MC kartı (kompozitte ACP dizilimli LS-DYNA kartının eşdeğer düzlem içi modülü). σy: Johnson-Cook A (Lesuer ve diğ. 1999) ya da √3 τ (MC kartı).
    T: JH-2 çekme dayanımı (06_Kaynak_Veriler/jh2_kartlari.json). ν, Ez, GIIc ve sıcaklık modeli parametreleri: tipik değer, VARSAYIM
    (LS-DYNA darbe çözümleriyle denetlenecek). group: "study" kartları malzeme listesinde ayrı grupta görünür. */
 const MC_SRC = "MC kartı (E, ρ ve LS-DYNA malzeme girdileri)";
 const TM_EP = { type: "tanh", Tg: 120, k: 0.05, rE: 0.75, rS: 0.25, src: "Gibson ve diğ. 2006 biçimi; epoksi Tg' 120 °C, k ve oranlar varsayım" };
 const STUDY_MATS = {
-  st_pa6: { name: "PA6", model: "metal", mc: ["pa6"], src: MC_SRC + "; σy = √3·52 MPa = 90 MPa (BASF Ultramid B3S, kuru). Sıcaklık: kuru PA6 Tg' 55 °C, varsayım.",
-    constants: { E: 2.8, nu: 0.39, sy: 90, rho: 1140 }, temp: { type: "tanh", Tg: 55, k: 0.04, rE: 0.25, rS: 0.3 } },
+  st_pa6: { name: "PA6", model: "metal", mc: ["pa6"], src: MC_SRC + "; σy = 60 MPa (Shen ve diğ. 2021, Tablo 1; LS-DYNA kartıyla aynı). Sıcaklık: kuru PA6 Tg' 55 °C, varsayım.",
+    constants: { E: 2.8, nu: 0.39, sy: 60, rho: 1140 }, temp: { type: "tanh", Tg: 55, k: 0.04, rE: 0.25, rS: 0.3 } },
   st_al: { name: "Al 6061-T6", model: "metal", mc: ["al", "6061"], src: MC_SRC + "; σy = JC A 324 MPa, Tm 652 °C, m 1,34 (Lesuer, Kay, LeBlanc 1999, UCRL-JC-134118). dE/dT varsayım.",
     constants: { E: 69, nu: 0.33, sy: 324, rho: 2700 }, temp: { type: "jc", Tm: 652, m: 1.34, dE: 0.0004 } },
   st_ti: { name: "Ti6Al4V", model: "metal", mc: ["ti"], src: MC_SRC + "; σy = JC A 1098 MPa, Tm 1604 °C, m 1,0 (Lesuer 1999). dE/dT varsayım.",
@@ -726,18 +739,18 @@ const STUDY_MATS = {
     constants: { E: 380, nu: 0.22, sT: 262, rho: 3950 }, temp: { type: "const" } },
   st_sic: { name: "SiC", model: "cer", mc: ["sic"], src: MC_SRC + "; T = 370 MPa (JH-2 kartı); ν = 0,14 (MC sic kartı, LS-DYNA kartıyla aynı).",
     constants: { E: 410, nu: 0.14, sT: 370, rho: 3210 }, temp: { type: "const" } },
-  st_ud: { name: "T300/epoksi UD [0/90]3s", model: "comp", mc: ["t300", "ud"], src: MC_SRC + "; Ez 9 GPa, ν 0,05, GIIc 800 J/m² varsayım.",
-    constants: { E: 73.67, Ez: 9, nu: 0.05, GIIc: 800, rho: 1536 }, temp: TM_EP },
-  st_wov: { name: "T300/epoksi düz örgü", model: "comp", mc: ["wov", "örgü"], src: MC_SRC + "; Ez 9 GPa, ν 0,05, GIIc 1000 J/m² varsayım.",
-    constants: { E: 37.71, Ez: 9, nu: 0.05, GIIc: 1000, rho: 1461.6 }, temp: TM_EP },
-  st_hyb: { name: "HYB01 E-cam/S-cam/epoksi hibrit", model: "comp", mc: ["hyb"], src: MC_SRC + "; Ez 12 GPa, ν 0,10, GIIc 1200 J/m² varsayım.",
-    constants: { E: 46.89, Ez: 12, nu: 0.10, GIIc: 1200, rho: 2223.8 }, temp: TM_EP },
-  st_ara: { name: "Kevlar 49/epoksi [0/90]3s", model: "comp", mc: ["aramid", "kevlar"], src: MC_SRC + "; Ez 5,5 GPa, ν 0,10, GIIc 1200 J/m² varsayım.",
-    constants: { E: 40.62, Ez: 5.5, nu: 0.10, GIIc: 1200, rho: 1344 }, temp: TM_EP },
-  st_uhm: { name: "UHMWPE/PU [0/90]3s", model: "comp", mc: ["uhmw"], src: MC_SRC + "; Ez 3,5 GPa, ν 0,10, GIIc 900 J/m² varsayım. Sıcaklık: UHMWPE lif yumuşaması Tg' 90 °C, varsayım.",
-    constants: { E: 45.89, Ez: 3.5, nu: 0.10, GIIc: 900, rho: 996.25 }, temp: { type: "tanh", Tg: 90, k: 0.05, rE: 0.4, rS: 0.2 } },
-  st_bas: { name: "Bazalt/epoksi [0/90]3s", model: "comp", mc: ["bazalt", "basalt"], src: MC_SRC + "; Ez 10 GPa, ν 0,10, GIIc 900 J/m² varsayım.",
-    constants: { E: 33.24, Ez: 10, nu: 0.10, GIIc: 900, rho: 2082 }, temp: TM_EP }
+  st_ud: { name: "T300/epoksi UD [0/90]3s", model: "comp", mc: ["t300", "ud"], src: MC_SRC + "; Ez değeri MC tabaka kartının E3'ü, ν değeri MC laminat çıktısının νxy'si; GIIc 800 J/m² varsayım.",
+    constants: { E: 73.99, Ez: 8.11, nu: 0.0281, GIIc: 800, rho: 1536.0 }, temp: TM_EP },
+  st_wov: { name: "T300/epoksi düz örgü", model: "comp", mc: ["wov", "örgü"], src: MC_SRC + "; Ez değeri MC tabaka kartının E3'ü, ν değeri MC laminat çıktısının νxy'si; GIIc 1000 J/m² varsayım.",
+    constants: { E: 48.02, Ez: 7.37, nu: 0.0678, GIIc: 1000, rho: 1425.3 }, temp: TM_EP },
+  st_hyb: { name: "HYB01 E-cam/S-cam/epoksi hibrit", model: "comp", mc: ["hyb"], src: MC_SRC + "; Ez değeri MC tabaka kartının E3'ü, ν değeri MC laminat çıktısının νxy'si; GIIc 1200 J/m² varsayım.",
+    constants: { E: 21.68, Ez: 9.14, nu: 0.1214, GIIc: 1200, rho: 1729.0 }, temp: TM_EP },
+  st_ara: { name: "Kevlar 49/epoksi [0/90]3s", model: "comp", mc: ["aramid", "kevlar"], src: MC_SRC + "; Ez değeri MC tabaka kartının E3'ü, ν değeri MC laminat çıktısının νxy'si; GIIc 1200 J/m² varsayım.",
+    constants: { E: 40.9, Ez: 5.45, nu: 0.047, GIIc: 1200, rho: 1344.0 }, temp: TM_EP },
+  st_uhm: { name: "UHMWPE/PU [0/90]3s", model: "comp", mc: ["uhmw"], src: MC_SRC + "; Ez değeri MC tabaka kartının E3'ü, ν değeri MC laminat çıktısının νxy'si; GIIc 900 J/m² varsayım. Sıcaklık: UHMWPE lif yumuşaması Tg' 90 °C, varsayım.",
+    constants: { E: 46.35, Ez: 1.22, nu: 0.0098, GIIc: 900, rho: 996.2 }, temp: { type: "tanh", Tg: 90, k: 0.05, rE: 0.4, rS: 0.2 } },
+  st_bas: { name: "Bazalt/epoksi [0/90]3s", model: "comp", mc: ["bazalt", "basalt"], src: MC_SRC + "; Ez değeri MC tabaka kartının E3'ü, ν değeri MC laminat çıktısının νxy'si; GIIc 900 J/m² varsayım.",
+    constants: { E: 33.99, Ez: 12.64, nu: 0.1089, GIIc: 900, rho: 2082.0 }, temp: TM_EP }
 };
 /* 2.2.0: sıcaklık çarpanları, literatür (06_Kaynak_Veriler/sicaklik_literatur.md): [−50 °C, 70 °C]. Çoğu literatür eğilimine dayalı
    tahmindir (tam metin okunamadı); kaynaktan okunanlar: bazalt/epoksi −50 °C ILSS +%39 (Ricciardi ve diğ. 2020), Kevlar 49/epoksi
@@ -755,7 +768,7 @@ const LIT_T = {
   st_hyb: { type: "tab", E: [1.05, 0.93], S: [1.20, 0.80], M: [1.25, 0.80], Tg: 120, src: LIT_SRC + "; GIIc verisi yok (1 alındı)" },
   st_ara: { type: "tab", E: [1.05, 0.90], S: [1.05, 0.95], M: [1.20, 0.80], Tg: 120, src: LIT_SRC + "; 66 °C modül ve dayanım LLNL raporundan; GIIc verisi yok" },
   st_uhm: { type: "tab", E: [1.15, 0.75], S: [1.10, 0.80], M: [3.0, 0.60], src: LIT_SRC + "; en belirsiz malzeme, PU matris Tg doğrulanmadı; GIIc verisi yok" },
-  st_bas: { type: "tab", E: [1.08, 0.93], S: [1.39, 0.80], M: [1.39, 0.80], Tg: 120, src: LIT_SRC + "; −50 °C ILSS +%39 (Ricciardi ve diğ. 2020); GIIc verisi yok" }
+  st_bas: { type: "tab", E: [1.08, 0.93], S: [1.39, 0.80], M: [1.39, 0.80], Tg: 120, src: LIT_SRC + "; −50 °C ILSS +%39 (Ricciardi ve diğ. 2020), aynı oran ayrı ölçüm olmadığı için matris baskın modüle de uygulandı (yaklaşım); GIIc verisi yok" }
 };
 Object.keys(LIT_T).forEach(k => { STUDY_MATS[k].temp = LIT_T[k]; STUDY_MATS[k].src = STUDY_MATS[k].src.replace(/ ?Sıcaklık:[^.]*\./, "").replace(" dE/dT varsayım.", "").replace(", Tm 1604 °C, m 1,0 (Lesuer 1999)", " (Lesuer 2000)").replace(", Tm 652 °C, m 1,34", ""); });
 Object.entries(STUDY_MATS).forEach(([k, v]) => BASE_MATS[k] = { name: v.name + " (MC)", origin: "MC kartı", source: v.src + (v.temp && v.temp.src ? " Sıcaklık: " + v.temp.src + "." : ""), model: v.model, temp: v.temp, mc: v.mc, group: "study", constants: v.constants });
@@ -774,18 +787,18 @@ const CONST_DEFS = {
    Kalibrasyon kümesi yalnız 23 °C, 10 ve 40 J LS-DYNA çözümleridir; 20 J ve −50 / 70 °C vakaları doğrulama için ayrı tutulur. */
 /*STUDY_CAL_BASLA*/
 const STUDY_CAL = {
-  st_al: { src: "LS-DYNA kalibrasyonu (bu çalışma): 23 °C, 10 ve 40 J, bu çalışmanın düzeni, 100 × 100 × 3 mm; 2_TRDizin_Makalesi_MC_IS/03_Ansys/sonuclar", v: {"tauP": 76.6276, "dmax": 0.607309, "pDmg": 0.2, "a0Base": 0, "a0Slope": 0, "beta": 0.05, "kDecay": 10, "fres": 0.280981, "kUnload": 4.08163} },
-  st_pa6: { src: "LS-DYNA kalibrasyonu (bu çalışma): 23 °C, 10 ve 40 J, bu çalışmanın düzeni, 100 × 100 × 3 mm; 2_TRDizin_Makalesi_MC_IS/03_Ansys/sonuclar", v: {"tauP": 51.7972, "dmax": 0.261073, "pDmg": 0.630009, "a0Base": 0.9, "a0Slope": 0.0999, "beta": 5, "kDecay": 1.63611, "fres": 0.337046, "kUnload": 20} },
-  st_ti: { src: "LS-DYNA kalibrasyonu (bu çalışma): 23 °C, 10 ve 40 J, bu çalışmanın düzeni, 100 × 100 × 3 mm; 2_TRDizin_Makalesi_MC_IS/03_Ansys/sonuclar", v: {"tauP": 133.193, "dmax": 0.419782, "pDmg": 1.43093, "a0Base": 0.860812, "a0Slope": 0, "beta": 5, "kDecay": 6.8432, "fres": 0.634924, "kUnload": 1.38739} },
-  st_sio2: { src: "LS-DYNA kalibrasyonu (bu çalışma): 23 °C, 10 ve 40 J, bu çalışmanın düzeni, 100 × 100 × 3 mm; 2_TRDizin_Makalesi_MC_IS/03_Ansys/sonuclar", v: {"tauP": 10.8874, "dmax": 0.389313, "pDmg": 3.73819, "a0Base": 0.505619, "a0Slope": 0.238266, "beta": 0.0940073, "kDecay": 0.0562101, "fres": 0.0669658, "kUnload": 0.686628} },
-  st_al2o3: { src: "LS-DYNA kalibrasyonu (bu çalışma): 23 °C, 10 ve 40 J, bu çalışmanın düzeni, 100 × 100 × 3 mm; 2_TRDizin_Makalesi_MC_IS/03_Ansys/sonuclar", v: {"tauP": 17.8561, "dmax": 0.361804, "pDmg": 5, "a0Base": 0.0123957, "a0Slope": 0, "beta": 0.05, "kDecay": 0.0553959, "fres": 0, "kUnload": 20} },
-  st_sic: { src: "LS-DYNA kalibrasyonu (bu çalışma): 23 °C, 10 ve 40 J, bu çalışmanın düzeni, 100 × 100 × 3 mm; 2_TRDizin_Makalesi_MC_IS/03_Ansys/sonuclar", v: {"tauP": 27.4023, "dmax": 0.470331, "pDmg": 5, "a0Base": 0, "a0Slope": 0, "beta": 0.05, "kDecay": 0.05, "fres": 0, "kUnload": 20} },
-  st_ud: { src: "LS-DYNA kalibrasyonu (bu çalışma): 23 °C, 10 ve 40 J, bu çalışmanın düzeni, 100 × 100 × 3 mm; 2_TRDizin_Makalesi_MC_IS/03_Ansys/sonuclar", v: {"tauP": 17.9126, "dmax": 0.540378, "pDmg": 0.2, "a0Base": 0.525878, "a0Slope": 0.473647, "beta": 5, "kDecay": 0.05, "fres": 0.591699, "kUnload": 0.369331} },
-  st_ara: { src: "LS-DYNA kalibrasyonu (bu çalışma): 23 °C, 10 ve 40 J, bu çalışmanın düzeni, 100 × 100 × 3 mm; 2_TRDizin_Makalesi_MC_IS/03_Ansys/sonuclar", v: {"tauP": 13.6259, "dmax": 0.95, "pDmg": 0.228801, "a0Base": 0.609603, "a0Slope": 0.0932218, "beta": 5, "kDecay": 0.0521732, "fres": 0.672167, "kUnload": 0.642696} },
-  st_uhm: { src: "LS-DYNA kalibrasyonu (bu çalışma): 23 °C, 10 ve 40 J, bu çalışmanın düzeni, 100 × 100 × 3 mm; 2_TRDizin_Makalesi_MC_IS/03_Ansys/sonuclar", v: {"tauP": 37.5236, "dmax": 0.358827, "pDmg": 0.2, "a0Base": 0.9, "a0Slope": 0.0999, "beta": 0.05, "kDecay": 0.166687, "fres": 0.0491002, "kUnload": 2.08979} },
-  st_bas: { src: "LS-DYNA kalibrasyonu (bu çalışma): 23 °C, 10 ve 40 J, bu çalışmanın düzeni, 100 × 100 × 3 mm; 2_TRDizin_Makalesi_MC_IS/03_Ansys/sonuclar", v: {"tauP": 14.2184, "dmax": 0.864742, "pDmg": 3.88965, "a0Base": 0.423138, "a0Slope": 0, "beta": 2.56968, "kDecay": 10, "fres": 0.958434, "kUnload": 20} },
-  st_wov: { src: "LS-DYNA kalibrasyonu (bu çalışma): 23 °C, 10 ve 40 J, bu çalışmanın düzeni, 100 × 100 × 3 mm; 2_TRDizin_Makalesi_MC_IS/03_Ansys/sonuclar", v: {"tauP": 15.8735, "dmax": 0.95, "pDmg": 0.2, "a0Base": 0.9, "a0Slope": 0, "beta": 5, "kDecay": 0.0634429, "fres": 0.611998, "kUnload": 0.447315} },
-  st_hyb: { src: "LS-DYNA kalibrasyonu (bu çalışma): 23 °C, 10 ve 40 J, bu çalışmanın düzeni, 100 × 100 × 3 mm; 2_TRDizin_Makalesi_MC_IS/03_Ansys/sonuclar", v: {"tauP": 19.4701, "dmax": 0.635833, "pDmg": 0.364658, "a0Base": 0.9, "a0Slope": 0.0305428, "beta": 5, "kDecay": 4.96319, "fres": 0.82601, "kUnload": 1.29217} }
+  st_al: { src: "LS-DYNA kalibrasyonu (bu çalışma, IS 2.9.0): 23 °C, 10 ve 40 J, 100 × 100 × 3 mm; LS-DYNA ile aynı koşul (yerçekimi kapalı, deck vurucu kütlesi ve hızı); 2_TRDizin_Makalesi_MC_IS/03_Ansys/_v7_cikti", v: {"tauP": 70.6275, "dmax": 0.711607, "pDmg": 0.744371, "a0Base": 0.480296, "a0Slope": 0.177395, "beta": 0.575424, "kDecay": 7.03162, "fres": 0.516132, "kUnload": 5.28684} },
+  st_pa6: { src: "LS-DYNA kalibrasyonu (bu çalışma, IS 2.9.0): 23 °C, 10 ve 40 J, 100 × 100 × 3 mm; LS-DYNA ile aynı koşul (yerçekimi kapalı, deck vurucu kütlesi ve hızı); 2_TRDizin_Makalesi_MC_IS/03_Ansys/_v7_cikti", v: {"tauP": 2000.0, "dmax": 0.0, "pDmg": 5.0, "a0Base": 0.9, "a0Slope": 0.0999, "beta": 1.57995, "kDecay": 2.53672, "fres": 0.57088, "kUnload": 0.1} },
+  st_ti: { src: "LS-DYNA kalibrasyonu (bu çalışma, IS 2.9.0): 23 °C, 10 ve 40 J, 100 × 100 × 3 mm; LS-DYNA ile aynı koşul (yerçekimi kapalı, deck vurucu kütlesi ve hızı); 2_TRDizin_Makalesi_MC_IS/03_Ansys/_v7_cikti", v: {"tauP": 125.736, "dmax": 0.275609, "pDmg": 1.11273, "a0Base": 0.12043, "a0Slope": 0.753983, "beta": 5.0, "kDecay": 0.05, "fres": 0.249558, "kUnload": 0.1} },
+  st_sio2: { src: "LS-DYNA kalibrasyonu (bu çalışma, IS 2.9.0): 23 °C, 10 ve 40 J, 100 × 100 × 3 mm; LS-DYNA ile aynı koşul (yerçekimi kapalı, deck vurucu kütlesi ve hızı); 2_TRDizin_Makalesi_MC_IS/03_Ansys/_v7_cikti", v: {"tauP": 9.89581, "dmax": 0.283633, "pDmg": 5.0, "a0Base": 0.0, "a0Slope": 0.0, "beta": 0.05, "kDecay": 0.0686467, "fres": 0.178038, "kUnload": 20.0} },
+  st_al2o3: { src: "LS-DYNA kalibrasyonu (bu çalışma, IS 2.9.0): 23 °C, 10 ve 40 J, 100 × 100 × 3 mm; LS-DYNA ile aynı koşul (yerçekimi kapalı, deck vurucu kütlesi ve hızı); 2_TRDizin_Makalesi_MC_IS/03_Ansys/_v7_cikti", v: {"tauP": 17.6442, "dmax": 0.269649, "pDmg": 0.323741, "a0Base": 0.524436, "a0Slope": 0.24717, "beta": 0.105427, "kDecay": 0.0817009, "fres": 0.0, "kUnload": 1.59318} },
+  st_sic: { src: "LS-DYNA kalibrasyonu (bu çalışma, IS 2.9.0): 23 °C, 10 ve 40 J, 100 × 100 × 3 mm; LS-DYNA ile aynı koşul (yerçekimi kapalı, deck vurucu kütlesi ve hızı); 2_TRDizin_Makalesi_MC_IS/03_Ansys/_v7_cikti", v: {"tauP": 26.3595, "dmax": 0.611747, "pDmg": 0.499872, "a0Base": 0.347951, "a0Slope": 0.521323, "beta": 5.0, "kDecay": 0.05, "fres": 0.0, "kUnload": 0.430587} },
+  st_ud: { src: "LS-DYNA kalibrasyonu (bu çalışma, IS 2.9.0): 23 °C, 10 ve 40 J, 100 × 100 × 3 mm; LS-DYNA ile aynı koşul (yerçekimi kapalı, deck vurucu kütlesi ve hızı); 2_TRDizin_Makalesi_MC_IS/03_Ansys/_v7_cikti", v: {"tauP": 15.4884, "dmax": 0.95, "pDmg": 0.2, "a0Base": 0.833032, "a0Slope": 0.0781101, "beta": 2.07185, "kDecay": 0.299978, "fres": 0.745702, "kUnload": 0.471999} },
+  st_ara: { src: "LS-DYNA kalibrasyonu (bu çalışma, IS 2.9.0): 23 °C, 10 ve 40 J, 100 × 100 × 3 mm; LS-DYNA ile aynı koşul (yerçekimi kapalı, deck vurucu kütlesi ve hızı); 2_TRDizin_Makalesi_MC_IS/03_Ansys/_v7_cikti", v: {"tauP": 10.7504, "dmax": 0.95, "pDmg": 0.2, "a0Base": 0.353229, "a0Slope": 0.520639, "beta": 1.12852, "kDecay": 0.0579157, "fres": 0.735556, "kUnload": 20.0} },
+  st_uhm: { src: "LS-DYNA kalibrasyonu (bu çalışma, IS 2.9.0): 23 °C, 10 ve 40 J, 100 × 100 × 3 mm; LS-DYNA ile aynı koşul (yerçekimi kapalı, deck vurucu kütlesi ve hızı); 2_TRDizin_Makalesi_MC_IS/03_Ansys/_v7_cikti", v: {"tauP": 5.0, "dmax": 0.95, "pDmg": 0.2, "a0Base": 0.0, "a0Slope": 0.0, "beta": 0.194029, "kDecay": 0.05, "fres": 0.0565806, "kUnload": 5.15956} },
+  st_bas: { src: "LS-DYNA kalibrasyonu (bu çalışma, IS 2.9.0): 23 °C, 10 ve 40 J, 100 × 100 × 3 mm; LS-DYNA ile aynı koşul (yerçekimi kapalı, deck vurucu kütlesi ve hızı); 2_TRDizin_Makalesi_MC_IS/03_Ansys/_v7_cikti", v: {"tauP": 14.3838, "dmax": 0.633688, "pDmg": 0.915149, "a0Base": 0.895702, "a0Slope": 0.059342, "beta": 2.6527, "kDecay": 3.96119, "fres": 0.398266, "kUnload": 1.83321} },
+  st_wov: { src: "LS-DYNA kalibrasyonu (bu çalışma, IS 2.9.0): 23 °C, 10 ve 40 J, 100 × 100 × 3 mm; LS-DYNA ile aynı koşul (yerçekimi kapalı, deck vurucu kütlesi ve hızı); 2_TRDizin_Makalesi_MC_IS/03_Ansys/_v7_cikti", v: {"tauP": 17.9603, "dmax": 0.95, "pDmg": 2.41685, "a0Base": 0.623559, "a0Slope": 0.311833, "beta": 5.0, "kDecay": 3.80717, "fres": 0.568324, "kUnload": 0.740554} },
+  st_hyb: { src: "LS-DYNA kalibrasyonu (bu çalışma, IS 2.9.0): 23 °C, 10 ve 40 J, 100 × 100 × 3 mm; LS-DYNA ile aynı koşul (yerçekimi kapalı, deck vurucu kütlesi ve hızı); 2_TRDizin_Makalesi_MC_IS/03_Ansys/_v7_cikti", v: {"tauP": 20.5302, "dmax": 0.95, "pDmg": 0.2, "a0Base": 0.9, "a0Slope": 0.00585199, "beta": 1.6878, "kDecay": 1.53842, "fres": 0.298839, "kUnload": 0.32469} },
 };
 /*STUDY_CAL_BITIS*/
 function studyCal(k) {
@@ -1073,11 +1086,11 @@ function readSetup() {
   let aEq, open, fixture = "circle";
   if (fx.rect) { aEq = NaN; open = fx.rect[0]; fixture = "rect"; }
   else { const d = fx.id === "custom" ? num("sFixD") : fx.d; aEq = d / 2; open = d; }
-  return { mach, mass, E, h, v0, head, matKey, matName: M ? M.name : "", matOrigin: M ? M.origin : "", mat, cal, t, aEq, open, fx, fixture, T, Lx: num("sLx"), Ly: num("sLy") };
+  return { mach, mass, E, h, v0, gravity: $("sGrav") ? $("sGrav").checked : true, head, matKey, matName: M ? M.name : "", matOrigin: M ? M.origin : "", mat, cal, t, aEq, open, fx, fixture, T, Lx: num("sLx"), Ly: num("sLy") };
 }
 function simArgs(S, E, T) {
   const v0 = E === undefined ? S.v0 : Math.sqrt(2 * E / S.mass);
-  return { mass: S.mass, v0, head: S.head, mat: S.mat, cal: S.cal, t: S.t, aEq: S.aEq, fixture: S.fixture, T: T === undefined ? S.T : T };
+  return { mass: S.mass, v0, gravity: S.gravity, head: S.head, mat: S.mat, cal: S.cal, t: S.t, aEq: S.aEq, fixture: S.fixture, T: T === undefined ? S.T : T };
 }
 
 function checkLimits(S) {
@@ -1739,7 +1752,10 @@ function mcSync() {
     if (hit) {
       const M = MATS[hit];
       if (ok(m.E_GPa) && M.model !== "comp") M.constants.E = m.E_GPa;
-      if (ok(m.rho_kg_m3)) M.constants.rho = m.rho_kg_m3;
+      /* kompozitlerde yogunluk da ezilmez: modul zaten ezilmiyor, ikisinin ayri kaynaktan
+         gelmesi IS'in kartini tarayici durumuna bagli hale getiriyordu. Kompozit kartlari
+         bu dosyada sabittir ve LS-DYNA deckleri ayni degerleri tasir. */
+      if (ok(m.rho_kg_m3) && M.model !== "comp") M.constants.rho = m.rho_kg_m3;
       M.mcId = m.id; matched++;
     } else {
       /* 2.7.0: hasar esigi girdileri olmayan MC karti listeye eklenmez; yalniz sayilir.
@@ -1773,14 +1789,17 @@ function selfTest() {
   ok("Yumuşak boşaltmada plaka depoladığından fazla enerji geri vermez (Ea > 0)", pa.m && pa.m.Ea > 0);
   const hy = run("st_hyb", 20, 23); ok("HYB01 20 J eşikte durur (kalibrasyon yok)", hy.stopped && hy.stopped.code === "Fd");
   const sic = run("st_sic", 20, 23); ok("SiC eşiği Roark kırılma yükü", sic.m && sic.m.FdName.startsWith("Kırılma"));
-  const al = run("st_al", 20, 23); ok("Al eşiği π σy t² = 9,16 kN", al.m && Math.abs(al.m.Fd - Math.PI * 324 * 9 / 1000) < 0.01);
+  const al = run("st_al", 20, 23); ok("Al eşiği π σy t² / 2 = 4,58 kN (2π M0, Tresca)", al.m && Math.abs(al.m.Fd - Math.PI * 324 * 9 / 2000) < 0.01);
+  const gA = simulate({ ...base, v0: Math.sqrt(2 * 20 / 15.7), mat: { ...MATS.st_ud.constants, model: "comp", temp: MATS.st_ud.temp }, cal: MATS.st_ud.calibration, T: 23, gravity: false });
+  ok("Yerçekimi kapalıyken emilen enerji darbe enerjisini aşmaz", gA.m && gA.m.Ea <= gA.m.Ei + 1e-9);
   const c = tempFactors(MATS.st_hyb.temp, 70), w = tempFactors(MATS.st_hyb.temp, -50);
   ok("HYB01 70 °C'de yumuşar, −50 °C'de sertleşir (literatür çarpanları)", Math.abs(c.fE - 0.93) < 1e-9 && Math.abs(w.fS - 1.20) < 1e-9);
   ok("23 °C çarpanı 1", tempFactors(MATS.st_hyb.temp, 23).fE === 1);
   ok("Ara sıcaklık doğrusal (PA6 46,5 °C modül 0,65)", Math.abs(tempFactors(MATS.st_pa6.temp, 46.5).fE - 0.65) < 1e-9);
   const tiH = run("st_ti", 5, 70), tiC = run("st_ti", 5, 23); ok("70 °C'de Ti plastik çökme eşiği düşer", tiH.m.Fd < tiC.m.Fd);
   ok("Sıcaklık aralık dışı engellenir (−50 ile 70 °C)", run("st_hyb", 10, 90).blocked && run("st_hyb", 10, -60).blocked);
-  ok("T300 UD GIIc sıcakta artar (Asp 1998 yönü)", tempFactors(MATS.st_ud.temp, 70).fG > 1);
+  ok("T300 UD GIIc sıcakta azalır, soğukta artar (Asp 1998, s. 967: mod II kritik enerji boşalma hızı sıcaklıkla düşer)",
+     tempFactors(MATS.st_ud.temp, 70).fG < 1 && tempFactors(MATS.st_ud.temp, -50).fG > 1);
   const e1 = run("st_ti", 2, 23), e2 = run("st_ti", 8, 23); ok("Enerji artınca tepe kuvvet artar", e2.m.Fmax > e1.m.Fmax);
   return { passed: R.filter(r => r.ok).length, total: R.length, results: R };
 }
