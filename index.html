@@ -36,7 +36,7 @@ iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:var(
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 <header>
-  <div class="brand">B3D Malzeme ve Darbe<small>Material Creator 4.3.2 · Impact Simulator (IS) 2.11.0</small></div>
+  <div class="brand">B3D Malzeme ve Darbe<small>Material Creator 4.4.0 · Impact Simulator (IS) 2.12.0</small></div>
   <div class="steps" aria-label="Bölümler">
     <button type="button" class="step" id="sMC" data-s="mc"><b>1</b>Malzeme (MC)</button>
     <button type="button" class="step" id="sDI" data-s="di"><b>2</b>Darbe (IS)</button>
@@ -64,7 +64,7 @@ iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:var(
     let d=null;try{d=fDI.contentWindow&&fDI.contentWindow.DARBE_API?fDI.contentWindow.DARBE_API.mcSync():null;}catch(e){}
     const n=b.catalog.materials.length;
     const ek=d&&d.missing&&d.missing.length?` Eksik alan nedeniyle alınmayan ${d.missing.length} kart: `+d.missing.map(x=>x.name).join(', ')+`. Eksik alanlar MC'de kartın altında listelenir.`:'';
-    say(d?`MC'den ${n} malzeme okundu; ${d.matched} tanesi darbe kartlarıyla eşleşti, ${d.added} tanesi MC grubuna eklendi.`+ek:`MC'den ${n} malzeme hazır; darbe bölümü açılınca alınır.`,true);
+    say(d?`MC'den okunan: ${n} · hazır kartla eşleşen: ${d.matched} · listeye eklenen: ${d.added} · eksik alanlı: ${d.incomplete||0}`+(d.opened?` · açılan: ${d.opened}`:'')+'.'+ek:`MC'den ${n} malzeme hazır; darbe bölümü açılınca alınır.`,true);
   }
   function show(s){
     cur=s;lsSet('b3ddi.kabuk.bolum',s);
