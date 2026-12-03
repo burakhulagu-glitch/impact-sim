@@ -150,7 +150,7 @@ button.danger{border-color:var(--red);color:var(--red)}
 <header class="top">
   <div>
     <h1>Impact Simulator (IS)</h1>
-    <p>Ağırlık düşürme kulesinde sanal test. Malzemeler MC'den gelir (12 MC kartı). Kaynaklı elastik temas ve plaka modeli, malzeme türüne göre hasar eşiği ve numune sıcaklığı etkisi; eşik üstü hasar ve perforasyon yalnız kaynaklı kalibrasyon parametreleriyle hesaplanır. <span id="appVer" class="ver"></span></p>
+    <p>Ağırlık düşürme kulesinde sanal test. Malzemeler MC'den gelir. Kaynaklı elastik temas ve plaka modeli, malzeme türüne göre hasar eşiği ve numune sıcaklığı etkisi; eşik üstü hasar ve perforasyon yalnız kaynaklı kalibrasyon parametreleriyle hesaplanır. <span id="appVer" class="ver"></span></p>
   </div>
   <div class="machineSel">
     <label for="machine">Test cihazı</label>
@@ -273,7 +273,7 @@ button.danger{border-color:var(--red);color:var(--red)}
         <button class="primary" id="run">Testi başlat</button>
         <button id="btnReset" type="button" title="Yapılan testleri ve sonuçları siler. Makine, vurucu ve numune ayarları ile malzeme kütüphanesi değişmez.">Testleri sıfırla</button>
       </div>
-      <p class="hint" id="startNote" style="margin:8px 0 0">Başlangıç örneği: Al 6061-T6, 3 mm, 1 J. Bu enerjide tepe kuvvet hasar eşiğinin altında kalır ve hesap kalibrasyon gerektirmeden tamamlanır. Eşiği aşan enerjilerde hesap eşikte durur ve sonuç "eşikte durdu" diye işaretlenir.</p>
+      <p class="hint" id="startNote" style="margin:8px 0 0">Program açıldığında hazır gelen örnek: Al 6061-T6, 3 mm, 1 J. Bu enerjide tepe kuvvet hasar eşiğinin altında kalır ve hesap kalibrasyon gerektirmeden tamamlanır. Eşiği aşan enerjilerde hesap eşikte durur ve sonuç "eşikte durdu" diye işaretlenir.</p>
     </section>
 
     <section class="card" aria-label="Sonuçlar">
@@ -660,7 +660,7 @@ const FIXTURES = [
    PA6 akma dayanımı 60 MPa (Shen ve diğ. 2021, Tablo 1; LS-DYNA kartıyla aynı); çalışma malzemeleri yeniden kalibre edildi. */
 /* 2.10.0 (3 Aralık 2026): numune sıcaklığı çıkarıldı (sıcaklık girişi, çarpanlar, sıcaklık taraması); çözücü 2.8.0.
    23 °C'deki 36 çalışma vakasında sonuçlar 2.9.0 ile aynıdır. */
-const APP_VERSION = "2.13.1";
+const APP_VERSION = "2.14.0";
 
 /* Genel temel malzemeler. Değerler kaynaksız örnek değerlerdir: varsayım etiketi taşır,
    doğrulanmış literatür değeri değildir. Model kalibrasyon parametreleri boştur (null). */
@@ -1028,6 +1028,7 @@ function geoErrors(S) {
   return e;
 }
 function outOfDevice(S) { const M = S.mach; return S.E < M.Emin || S.E > M.Emax || S.mass < M.mMin || S.mass > M.mMax || (S.h > M.hMax && S.v0 > M.vMax); }
+function showResults() { try { const r = $("results"), b = r && r.getBoundingClientRect(); if (b && (b.top > innerHeight - 120 || b.top < 0)) r.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) {} }
 function csvState() { const b = $("curveCsv"); if (b) { b.disabled = !state.current; b.title = state.current ? `Test ${state.current.id} eğrisini indirir` : "Güncel eğri yok; önce bir deneme çalıştırın"; } }
 
 function moduleBadges(S) {
@@ -1182,7 +1183,7 @@ function runTest() {
   const S = readSetup();
   if (!MATS[S.matKey]) { $("results").innerHTML = `<p class="warn on">Malzeme seçilmedi. Numune sekmesinden bir malzeme seçin ya da boş malzemeye değer girin.</p>`; return; }
   const geo = geoErrors(S);
-  if (geo.length) { state.current = null; csvState(); $("results").innerHTML = `<p style="margin:0 0 10px"><span class="mode" data-k="stop">Hesap yapılmadı</span></p><ul class="errs">${geo.map(e => `<li>${esc(e)}</li>`).join("")}</ul>`; return; }
+  if (geo.length) { state.current = null; csvState(); $("results").innerHTML = `<p style="margin:0 0 10px"><span class="mode" data-k="stop">Hesap yapılmadı</span></p><ul class="errs">${geo.map(e => `<li>${esc(e)}</li>`).join("")}</ul>`; showResults(); return; }
   const res = simulate(simArgs(S));
   if (res.blocked) {
     state.current = null; csvState();
@@ -1194,7 +1195,7 @@ function runTest() {
   state.current = run;
   state.log.unshift(run);
   run.outDev = outOfDevice(S); const MM = MATS[S.matKey]; run.src = MM ? { source: MM.source || "", proxy: !!MM.proxy, proxyOn: MM.proxyOn || "" } : null;
-  renderResults(run); renderLog(); drawMain(); csvState();
+  renderResults(run); renderLog(); drawMain(); csvState(); showResults();
   animate(S, res);
 }
 
@@ -1677,6 +1678,9 @@ function mcSync() {
   if (opened && wantT > 0) { $("sDirect").checked = true; $("sT").disabled = false; $("sT").value = +wantT.toFixed(4); }
   let wantL = null; try { wantL = JSON.parse(localStorage.getItem("bds.isOpenL") || "null"); localStorage.removeItem("bds.isOpenL"); } catch (e) {}
   if (opened && Array.isArray(wantL) && wantL[0] > 0 && wantL[1] > 0) { $("sLx").value = wantL[0]; $("sLy").value = wantL[1]; }
+  let wantP = null; try { wantP = JSON.parse(localStorage.getItem("bds.isOpenP") || "null"); localStorage.removeItem("bds.isOpenP"); } catch (e) {}
+  if (opened && Array.isArray(wantP) && wantP[0] > 0 && wantP[1] > 0) { $("sPlies").value = wantP[0]; $("sPlyT").value = wantP[1]; } else if (opened) { $("sPlies").value = ""; $("sPlyT").value = ""; }
+  if (opened && $("tSpec")) $("tSpec").click();
   refresh();
   return { catalog: cat.materials.length, matched, added, incomplete: eksik, missing: eksikler, opened: opened ? MATS[opened].name : null };
 }
