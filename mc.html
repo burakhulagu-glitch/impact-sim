@@ -1909,8 +1909,9 @@ function U(k,def){ if(S.ui[k]===undefined) S.ui[k]=def; return S.ui[k]; }
 function setU(k,v){ S.ui[k]=v; save(); }
 
 // ============ VAKA KAYDI ALTYAPISI ============
-const APP_VERSION='4.5.3', APP_BUILD='2026-12-03';
+const APP_VERSION='4.6.0', APP_BUILD='2026-12-03';
 const CHANGELOG=[
+ {v:'4.6.0',d:'2026-12-03',items:['Tek tabaka plakada 3B görünüm','Orta menü sayfa başlığının altına girmez','Katman yerleşiminde kaydedilmiş malzeme doğrudan seçilir; aynı kalınlıkta yeni katman malzemesi yapılır']},
  {v:'4.5.3',d:'2026-12-03',items:['Katman menüsünün alt kısmı ekran dışında kalıyordu; yükseklik ekranda kalan alana göre ayarlanır','Bir kutudan çıkarken açılan seçim kutusu kapanıyor ve seçim yazılmıyordu; düzeltildi','Katman yerleşiminde satıra tıklayınca kat seçilir; seçili kat 3B modelde gösterilir, taşınır, kopyalanır, silinir']},
  {v:'4.5.2',d:'2026-12-03',items:['Sol menü ve katman dizisi menüsü ayrı kayar; fare tekerleği hangi menünün üstündeyse onu kaydırır']},
  {v:'4.5.1',d:'2026-12-03',items:['Tek tabaka plaka ve katman dizisinde plaka boyu ve eni girilir; IS e numune boyutu olarak geçer, LS DYNA dosyasına yazılır']},
@@ -5699,6 +5700,28 @@ function mpShow3D(id){ const A=S.acp, i=A.mplies.findIndex(p=>p.id===id); if(i<0
       const run=()=>{ pend=false; const sc=$('main')?$('main').scrollTop:0; o(); if($('main')) $('main').scrollTop=sc; };
       if(a&&a!==src&&/^(SELECT|INPUT|TEXTAREA)$/.test(a.tagName)&&body&&body.contains(a)){ let done=false; const fin=()=>{ if(done) return; done=true; setTimeout(run,0); }; a.addEventListener('change',fin,{once:true}); a.addEventListener('blur',fin,{once:true}); }
       else run(); },0); }; }
+
+// ============ 4.6.0: tek tabakada 3B, menü başlık altında kalmaz, katman satırında doğrudan malzeme seçimi ============
+// orta menü, sayfa başlığının altına girmez (başlık yüksekliği ekrana göre değişir)
+{ const o=fitTree; fitTree=function(){ const t=document.querySelector('.acp .tree'); if(t&&getComputedStyle(t).position==='sticky'){ const h=document.querySelector('header.top'); const top=(h?Math.round(h.getBoundingClientRect().height):60)+10; if(t.style.top!==top+'px') t.style.top=top+'px'; } return o(); }; }
+// katman satırında katman malzemesi yanında kaydedilmiş malzemeler de seçilir; seçilince aynı kalınlıkta yeni katman malzemesi yapılır
+function fabForMat(matId,t){ const A=S.acp; let f=A.fabrics.find(x=>x.mat===matId&&Math.abs(x.t-t)<1e-12); if(f) return f; const m=S.mats.find(x=>x.id===matId); if(!m) return null; const u=matUsable(m); if(u){ toast('"'+m.name+'" kullanılamaz: '+u); return null; }
+  f={id:uid(),name:m.name+', kat '+fx(t,3)+' mm',mat:m.id,t}; A.fabrics.push(f); toast('"'+f.name+'" katman malzemesi oluşturuldu'); return f; }
+{ const o=acpSet; acpSet=function(arr,id,k,v){ if(arr==='mplies'&&k==='ref'&&/^newmat:/.test(String(v))){ const p=S.acp.mplies.find(x=>x.id===id); const t=p?(expandRef(p.ref,0)[0]||{}).t||0.25:0.25; const f=fabForMat(String(v).slice(7),t); if(!f){ RENDER.acp(); return; } v='fab:'+f.id; } return o(arr,id,k,v); }; }
+function newMatOpts(){ const used=new Set(S.acp.fabrics.map(f=>f.mat)); const ms=S.mats.filter(m=>matKindOf(m)!=='cell'&&!matUsable(m)&&!used.has(m.id)); return ms.length?`<optgroup label="Kaydettiğim malzemeler (yeni kat yapılır)">${ms.map(m=>`<option value="newmat:${m.id}">${esc(m.name)}</option>`).join('')}</optgroup>`:''; }
+{ const o=ACPR.mp; ACPR.mp=function(){ o(); try{ const extra=newMatOpts(); if(!extra) return; $('acpbody').querySelectorAll('table.list select').forEach(s=>{ if(/'ref'/.test(s.getAttribute('onchange')||'')) s.insertAdjacentHTML('beforeend',extra); }); const q=$('mpqref'); if(q) q.insertAdjacentHTML('beforeend',extra); }catch(e){ console.error(e); } }; }
+{ const o=mpQuick; mpQuick=function(){ const q=$('mpqref'); if(q&&/^newmat:/.test(q.value)){ const f=fabForMat(q.value.slice(7),0.25); if(!f) return; save(); const v='fab:'+f.id; q.insertAdjacentHTML('beforeend',`<option value="${v}">${esc(f.name)}</option>`); q.value=v; } return o(); }; }
+// ---- tek tabaka plaka: 3B görünüm
+function tek3D(m,t,Lx,Ly,isLib){ const zs=Math.max(1,Math.min(60,0.08*Math.max(Lx,Ly)/t)); const col=isLib?0x8a99ab:0x1c7c8c;
+  view3D('tek3d',grp=>{ const g=new THREE.BoxGeometry(Lx,Ly,t*zs); const mat=v3mat(col,{}); mat.polygonOffset=true; mat.polygonOffsetFactor=1; mat.polygonOffsetUnits=1; const me=new THREE.Mesh(g,mat); me.position.set(Lx/2,Ly/2,t*zs/2); grp.add(me);
+    const ed=new THREE.LineSegments(new THREE.EdgesGeometry(g),new THREE.LineBasicMaterial({color:tc3(0x0f1b2a)})); ed.position.copy(me.position); grp.add(ed);
+    if(!isLib&&m.kind!=='woven'){ const sp=Math.max(Lx,Ly)/24, pts=[]; for(let y=sp/2;y<Ly;y+=sp) pts.push(0,y,t*zs*1.002,Lx,y,t*zs*1.002); const lg=new THREE.BufferGeometry(); lg.setAttribute('position',new THREE.Float32BufferAttribute(pts,3)); grp.add(new THREE.LineSegments(lg,new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:0.8}))); }
+    const S0=Math.max(Lx,Ly), L=0.18*S0; [[1,0,0,0xc8402f,'X'],[0,1,0,0x2f8a4b,'Y'],[0,0,1,0x2f62c8,'Z']].forEach(([x,y,z,c,tx])=>{ const o=new THREE.Vector3(-0.08*S0,-0.08*S0,0); grp.add(new THREE.ArrowHelper(new THREE.Vector3(x,y,z),o,z?L*0.6:L,c,L*0.18,L*0.09)); const s=textSprite2(tx,'#'+c.toString(16).padStart(6,'0'),0.045*S0); s.position.set(o.x+x*L*1.1,o.y+y*L*1.1,o.z+z*L*0.68); grp.add(s); });
+    const lb=textSprite2(fx(Lx,0)+' × '+fx(Ly,0)+' × '+fx(t,2)+' mm','#0f1b2a',0.04*S0); lb.position.set(Lx/2,-0.1*S0,0); grp.add(lb);
+  },{label:`Plaka · Z ×${fx(zs,1)}`,unit:'mm',unitPerScene:1,keepView:true,axes:['X','Y','Z']}); }
+{ const o=RENDER.tek; RENDER.tek=function(){ o(); try{ const f=S.ui.tek||{}, m=tekSrc(f.v), t=parseFloat(String(f.t||'').replace(',','.')); if(!m||!(t>0)) return; const card=$('page').querySelector('.card + .card'); if(!card) return;
+   card.insertAdjacentHTML('beforeend',`<div style="margin-top:14px"><div class="v3" id="tek3d"></div><p class="note" style="margin:6px 0 0">Kalınlık yönü görünür olsun diye büyütülmüştür (etikette yazılı).${!String(f.v).startsWith('lib:')&&m.kind!=='woven'?' Beyaz çizgiler lif yönünü (0°, X ekseni) gösterir.':''} Sürükle: döndür · Tekerlek: yakınlaştır.</p></div>`);
+   tek3D(m,t,f.Lx||100,f.Ly||100,String(f.v).startsWith('lib:')); }catch(e){ console.error(e); } }; }
 
 // ============ Başlat ============
 function migrate(src){ if(!S.ui) S.ui={}; if(!S.ver||S.ver<2){ if(S.ui.wov&&S.ui.wov.shape==='ellipse') S.ui.wov.shape='sine'; S.ver=2; }
