@@ -1909,8 +1909,9 @@ function U(k,def){ if(S.ui[k]===undefined) S.ui[k]=def; return S.ui[k]; }
 function setU(k,v){ S.ui[k]=v; save(); }
 
 // ============ VAKA KAYDI ALTYAPISI ============
-const APP_VERSION='4.5.0', APP_BUILD='2026-12-03';
+const APP_VERSION='4.5.1', APP_BUILD='2026-12-03';
 const CHANGELOG=[
+ {v:'4.5.1',d:'2026-12-03',items:['Tek tabaka plaka ve katman dizisinde plaka boyu ve eni girilir; IS e numune boyutu olarak geçer, LS DYNA dosyasına yazılır']},
  {v:'4.5.0',d:'2026-12-03',items:['Tek tabaka plaka sayfası: malzeme ve kalınlık seçilir; değerler, IS de aç ve LS DYNA dosyası tek ekranda','Laminat Darbe (IS) bölümüne aktarılır (CLT ile eşdeğer plaka değerleri ve kalınlık)','LS-DYNA ya aktar ekranının adı Sonuçları göster oldu','Sol ağaçta katman yerleşimi kat sayısını gösterir']},
  {v:'4.4.2',d:'2026-12-03',items:['Katman dizisi plakaya konmadıysa uyarı ve Plakaya koy düğmesi','3B modelde katlar açıya göre renklenir']},
  {v:'4.4.1',d:'2026-12-03',items:['Örneklerde ve hazır tabaka eklemede kat kalınlıklarının örnek değer olduğu yazıldı']},
@@ -5648,6 +5649,25 @@ RENDER.tek=function(){ const f=U('tek',{v:'',t:''}); const sol=S.lib.filter(x=>x
    <div class="fld" style="flex:1"><label for="tekt">2. Kalınlık (mm)</label><input id="tekt" type="text" inputmode="decimal" value="${esc(f.t||'')}" placeholder="örnek 3" onchange="S.ui.tek.t=this.value;save();setTimeout(RENDER.tek,0)"></div></div>
    ${!m?'<p class="note">Malzemeyi seçin.</p>':!(t>0)?'<p class="note">Kalınlığı mm olarak girin.</p>':''}</div>${res}`; };
 { const i=PAGES.findIndex(p=>p.id==='lam'); if(i>=0&&!PAGES.some(p=>p.id==='tek')) PAGES.splice(i,0,{id:'tek',t:'Tek tabaka plaka',s:'Tek malzemeden, tek katlı plaka: malzeme ve kalınlık seçin; değerleri görün, IS\'te açın veya LS DYNA dosyası alın.'}); if(typeof ICON==='object'&&!ICON.tek) ICON.tek=ICON.solid||ICON.mats; }
+// ---- 4.5.1: plaka boyutları (boy ve en) tabaka ekranlarında görünür ve IS'e geçer
+function isSendL(Lx,Ly){ try{ if(Lx>0&&Ly>0) localStorage.setItem('bds.isOpenL',JSON.stringify([Lx,Ly])); }catch(e){} }
+{ const o=lamToIS; lamToIS=function(){ isSendL(S.acp.plate.Lx,S.acp.plate.Ly); return o(); }; }
+function plSize(k,v){ v=parseFloat(String(v).replace(',','.')); if(!(v>0)){ toast('Boyut pozitif olmalı'); RENDER.acp(); return; } const P=S.acp.plate, old=P[k]; P[k]=v;
+  S.acp.oss.forEach(o=>{ ['x0','x1'].concat(['y0','y1']).forEach(c=>{ if((k==='Lx'&&c[0]==='x'||k==='Ly'&&c[0]==='y')&&Math.abs(o[c]-old)<1e-9) o[c]=v; }); }); save(); setTimeout(RENDER.acp,0); }
+{ const o=lamSumHTML; lamSumHTML=function(){ const P=S.acp.plate; const box=`<div class="lamsum-h" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b>Plakanız</b><label style="font-size:.85rem">Boy (mm) <input type="text" inputmode="decimal" style="width:80px" value="${fx(P.Lx,1)}" onchange="plSize('Lx',this.value)"></label><label style="font-size:.85rem">En (mm) <input type="text" inputmode="decimal" style="width:80px" value="${fx(P.Ly,1)}" onchange="plSize('Ly',this.value)"></label><span class="note" style="margin:0">Kalınlık katlardan gelir.</span></div>`;
+  const h=o(); if(!h) return `<div class="lamsum">${box}<div class="note" style="margin:4px 0 0">Henüz kat yok.</div></div>`; return h.replace(/<div class="lamsum-h">[\s\S]*?<\/div>/,box); }; }
+{ const o=ACPR.dyna; ACPR.dyna=function(){ o(); try{ const P=S.acp.plate, L=lamISData(); const c=$('acpbody').querySelector('.card table.list'); if(c&&L) c.insertAdjacentHTML('beforeend',`<tr><td>Plaka boyutu (mm)</td><td class="mono">${fx(P.Lx,1)} × ${fx(P.Ly,1)}</td><td>boy × en; IS'e numune boyutu olarak geçer</td></tr><tr><td>Plaka kütlesi (g)</td><td class="mono">${fx(L.rho*P.Lx*P.Ly*L.t/1000,1)}</td><td>ρ × boy × en × kalınlık</td></tr>`); }catch(e){ console.error(e); } }; }
+{ const o=dynaBuild; dynaBuild=function(){ const D=o(); const P=S.acp.plate; D.text=D.text.replace('$ Birim sistemi: mm, s, ton, N, MPa','$ Birim sistemi: mm, s, ton, N, MPa\n$ Plaka: '+fx(P.Lx,1)+' x '+fx(P.Ly,1)+' mm (boy x en)'); return D; }; }
+// tek tabaka: boy ve en
+{ const o=RENDER.tek; RENDER.tek=function(){ const f=U('tek',{v:'',t:''}); if(!(f.Lx>0)) f.Lx=100; if(!(f.Ly>0)) f.Ly=100; o();
+  try{ const tt=$('tekt'), row=tt&&tt.closest('.row'); if(row) row.insertAdjacentHTML('beforeend',`<div class="fld" style="flex:1"><label for="teklx">3. Boy (mm)</label><input id="teklx" type="text" inputmode="decimal" value="${fx(f.Lx,1)}" onchange="S.ui.tek.Lx=parseFloat(this.value.replace(',','.'))||100;save();setTimeout(RENDER.tek,0)"></div><div class="fld" style="flex:1"><label for="tekly">4. En (mm)</label><input id="tekly" type="text" inputmode="decimal" value="${fx(f.Ly,1)}" onchange="S.ui.tek.Ly=parseFloat(this.value.replace(',','.'))||100;save();setTimeout(RENDER.tek,0)"></div>`);
+   const m=tekSrc(f.v), t=parseFloat(String(f.t).replace(',','.')); const tb=$('page').querySelector('.card + .card table.list');
+   if(m&&t>0&&tb) tb.insertAdjacentHTML('beforeend',`<tr><td>Plaka boyutu</td><td></td><td class="mono">${fx(f.Lx,1)} × ${fx(f.Ly,1)} × ${fx(t,3)}</td><td>mm</td></tr><tr><td>Plaka kütlesi</td><td></td><td class="mono">${fx((m.rho||0)*f.Lx*f.Ly*t/1000,1)}</td><td>g</td></tr>`);
+   const h=$('page').querySelector('.card + .card h3 small'); if(h&&m&&t>0) h.textContent=m.name+', '+fx(f.Lx,1)+' × '+fx(f.Ly,1)+' × '+fx(t,3)+' mm';
+   const b=[...$('page').querySelectorAll('button')].find(x=>/isOpenFromMC/.test(x.getAttribute('onclick')||'')); if(b) b.setAttribute('onclick','isSendL('+f.Lx+','+f.Ly+');'+b.getAttribute('onclick'));
+   const g=$('page').querySelector('.sdguide'); if(g&&/kalınlık IS'e birlikte geçer/.test(g.innerHTML)) g.innerHTML=g.innerHTML.replace("kalınlık IS'e birlikte geçer","kalınlık ile plaka boyutu IS'e birlikte geçer");
+ }catch(e){ console.error(e); } }; }
+{ const o=tekK; tekK=function(v,m,t){ const K=o(v,m,t), f=S.ui.tek||{}; K.text=K.text.replace('$ Birim sistemi: mm, s, ton, N, MPa','$ Birim sistemi: mm, s, ton, N, MPa\n$ Plaka: '+fx(f.Lx||100,1)+' x '+fx(f.Ly||100,1)+' mm (boy x en)'); return K; }; }
 
 // ============ Başlat ============
 function migrate(src){ if(!S.ui) S.ui={}; if(!S.ver||S.ver<2){ if(S.ui.wov&&S.ui.wov.shape==='ellipse') S.ui.wov.shape='sine'; S.ver=2; }

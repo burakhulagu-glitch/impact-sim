@@ -660,7 +660,7 @@ const FIXTURES = [
    PA6 akma dayanımı 60 MPa (Shen ve diğ. 2021, Tablo 1; LS-DYNA kartıyla aynı); çalışma malzemeleri yeniden kalibre edildi. */
 /* 2.10.0 (3 Aralık 2026): numune sıcaklığı çıkarıldı (sıcaklık girişi, çarpanlar, sıcaklık taraması); çözücü 2.8.0.
    23 °C'deki 36 çalışma vakasında sonuçlar 2.9.0 ile aynıdır. */
-const APP_VERSION = "2.13.0";
+const APP_VERSION = "2.13.1";
 
 /* Genel temel malzemeler. Değerler kaynaksız örnek değerlerdir: varsayım etiketi taşır,
    doğrulanmış literatür değeri değildir. Model kalibrasyon parametreleri boştur (null). */
@@ -1675,6 +1675,8 @@ function mcSync() {
   fillMatSelect(opened || $("sMat").value); if (opened) applyMat(opened);
   let wantT = null; try { wantT = parseFloat(localStorage.getItem("bds.isOpenT")); localStorage.removeItem("bds.isOpenT"); } catch (e) {}
   if (opened && wantT > 0) { $("sDirect").checked = true; $("sT").disabled = false; $("sT").value = +wantT.toFixed(4); }
+  let wantL = null; try { wantL = JSON.parse(localStorage.getItem("bds.isOpenL") || "null"); localStorage.removeItem("bds.isOpenL"); } catch (e) {}
+  if (opened && Array.isArray(wantL) && wantL[0] > 0 && wantL[1] > 0) { $("sLx").value = wantL[0]; $("sLy").value = wantL[1]; }
   refresh();
   return { catalog: cat.materials.length, matched, added, incomplete: eksik, missing: eksikler, opened: opened ? MATS[opened].name : null };
 }
