@@ -1909,8 +1909,9 @@ function U(k,def){ if(S.ui[k]===undefined) S.ui[k]=def; return S.ui[k]; }
 function setU(k,v){ S.ui[k]=v; save(); }
 
 // ============ VAKA KAYDI ALTYAPISI ============
-const APP_VERSION='4.5.2', APP_BUILD='2026-12-03';
+const APP_VERSION='4.5.3', APP_BUILD='2026-12-03';
 const CHANGELOG=[
+ {v:'4.5.3',d:'2026-12-03',items:['Katman menüsünün alt kısmı ekran dışında kalıyordu; yükseklik ekranda kalan alana göre ayarlanır','Bir kutudan çıkarken açılan seçim kutusu kapanıyor ve seçim yazılmıyordu; düzeltildi','Katman yerleşiminde satıra tıklayınca kat seçilir; seçili kat 3B modelde gösterilir, taşınır, kopyalanır, silinir']},
  {v:'4.5.2',d:'2026-12-03',items:['Sol menü ve katman dizisi menüsü ayrı kayar; fare tekerleği hangi menünün üstündeyse onu kaydırır']},
  {v:'4.5.1',d:'2026-12-03',items:['Tek tabaka plaka ve katman dizisinde plaka boyu ve eni girilir; IS e numune boyutu olarak geçer, LS DYNA dosyasına yazılır']},
  {v:'4.5.0',d:'2026-12-03',items:['Tek tabaka plaka sayfası: malzeme ve kalınlık seçilir; değerler, IS de aç ve LS DYNA dosyası tek ekranda','Laminat Darbe (IS) bölümüne aktarılır (CLT ile eşdeğer plaka değerleri ve kalınlık)','LS-DYNA ya aktar ekranının adı Sonuçları göster oldu','Sol ağaçta katman yerleşimi kat sayısını gösterir']},
@@ -5673,6 +5674,31 @@ function plSize(k,v){ v=parseFloat(String(v).replace(',','.')); if(!(v>0)){ toas
 { const st=document.createElement('style'); st.textContent=`#side{overscroll-behavior:contain}
 .acp .tree{max-height:calc(100vh - 96px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
 @media (max-width:860px){.acp .tree{max-height:none;overflow:visible}}`; document.head.appendChild(st); }
+// ---- 4.5.3: katman menüsünün yüksekliği ekranda kalan alana göre ayarlanır; son öğe her zaman görünür
+function fitTree(){ const t=document.querySelector('.acp .tree'); if(!t) return; if(getComputedStyle(t).position!=='sticky'){ t.style.maxHeight=''; return; } const top=Math.max(t.getBoundingClientRect().top,0); t.style.maxHeight=Math.max(160,innerHeight-top-12)+'px'; }
+{ let raf=0; const q=()=>{ cancelAnimationFrame(raf); raf=requestAnimationFrame(fitTree); }; addEventListener('resize',q); document.addEventListener('scroll',q,true);
+  const o=RENDER.acp; RENDER.acp=function(){ const r=o.apply(this,arguments); q(); setTimeout(fitTree,60); return r; }; }
+// ---- 4.5.3: katman yerleşiminde satıra tıklayınca kat seçilir; seçili kat için işlemler
+function mpPick(id){ S.ui.mpSel=S.ui.mpSel===id?null:id; save(); RENDER.acp(); }
+function mpCopy(id){ const A=S.acp, i=A.mplies.findIndex(p=>p.id===id); if(i<0) return; const c=Object.assign(deep(A.mplies[i]),{id:uid(),name:A.mplies[i].name+' kopya'}); A.mplies.splice(i+1,0,c); S.ui.mpSel=c.id; save(); RENDER.acp(); toast('Kat kopyalandı'); }
+function mpShow3D(id){ const A=S.acp, i=A.mplies.findIndex(p=>p.id===id); if(i<0) return; const st=lam3State(); st.sel=i+'_0'; save(); lamNode('m3d'); }
+{ const o=ACPR.mp; ACPR.mp=function(){ o(); try{ const A=S.acp, tb=$('acpbody').querySelector('table.list'); if(!tb) return; const sel=S.ui.mpSel&&A.mplies.find(p=>p.id===S.ui.mpSel)?S.ui.mpSel:null;
+   [...tb.querySelectorAll('tr')].forEach(tr=>{ const del=tr.querySelector('button[onclick^="acpDel(\'mplies\'"]'); if(!del) return; const id=(del.getAttribute('onclick').match(/'mplies','([^']+)'/)||[])[1]; if(!id) return;
+     tr.classList.add('mprow'); if(id===sel) tr.classList.add('mpsel'); tr.addEventListener('click',e=>{ if(e.target.closest('input,select,button,textarea')) return; mpPick(id); }); });
+   const h=$('acpbody').querySelector('h3 small'); if(h) h.textContent='liste sırası alttan üste istif sırasıdır; ilk satır alt yüzdedir. Bir satıra tıklayınca kat seçilir.';
+   if(sel){ const i=A.mplies.findIndex(p=>p.id===sel), p=A.mplies[i], m=S.mats.find(x=>x.id===(expandRef(p.ref,0)[0]||{}).mat);
+     tb.insertAdjacentHTML('afterend',`<div class="sdguide" style="margin-top:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b>Seçili kat: ${i+1}. satır</b><span>${esc(p.name)} · ${fx(p.ang,1)}° · ${p.n} kat · ${fx(seqThick(p.ref)*p.n,3)} mm · ${esc(m?m.name:refName(p.ref))}</span>
+      <span style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm" onclick="mpShow3D('${sel}')">3B modelde göster</button><button class="btn ghost sm" onclick="acpMove('mplies','${sel}',-1)">↑ Yukarı</button><button class="btn ghost sm" onclick="acpMove('mplies','${sel}',1)">↓ Aşağı</button><button class="btn ghost sm" onclick="mpCopy('${sel}')">Kopyala</button><button class="btn red sm" onclick="acpDel('mplies','${sel}')">${BI.trash}Sil</button></span></div>`); }
+ }catch(e){ console.error(e); } }; }
+{ const st=document.createElement('style'); st.textContent=`tr.mprow{cursor:pointer}tr.mprow:hover td{background:var(--t-f3faf8-bg,#f3faf8)}tr.mpsel td{background:var(--t-fff4dd-bg,#fff4dd)!important;box-shadow:inset 0 2px 0 #f2a71b,inset 0 -2px 0 #f2a71b}tr.mpsel td:first-child{box-shadow:inset 3px 0 0 #f2a71b,inset 0 2px 0 #f2a71b,inset 0 -2px 0 #f2a71b;font-weight:700}`; document.head.appendChild(st); }
+// ---- 4.5.3: bir kutudan çıkınca gelen yeniden çizim, o sırada açılan seçim kutusunu silmesin
+{ const o=RENDER.acp; let pend=false;
+  RENDER.acp=function(){ const ev=window.event; if(!(ev&&/^(change|blur|focusout)$/.test(ev.type))) return o.apply(this,arguments);
+    if(pend) return; pend=true; const src=ev.target;
+    setTimeout(()=>{ const a=document.activeElement, body=$('acpbody');
+      const run=()=>{ pend=false; const sc=$('main')?$('main').scrollTop:0; o(); if($('main')) $('main').scrollTop=sc; };
+      if(a&&a!==src&&/^(SELECT|INPUT|TEXTAREA)$/.test(a.tagName)&&body&&body.contains(a)){ let done=false; const fin=()=>{ if(done) return; done=true; setTimeout(run,0); }; a.addEventListener('change',fin,{once:true}); a.addEventListener('blur',fin,{once:true}); }
+      else run(); },0); }; }
 
 // ============ Başlat ============
 function migrate(src){ if(!S.ui) S.ui={}; if(!S.ver||S.ver<2){ if(S.ui.wov&&S.ui.wov.shape==='ellipse') S.ui.wov.shape='sine'; S.ver=2; }
