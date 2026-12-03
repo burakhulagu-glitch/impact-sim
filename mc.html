@@ -1909,8 +1909,9 @@ function U(k,def){ if(S.ui[k]===undefined) S.ui[k]=def; return S.ui[k]; }
 function setU(k,v){ S.ui[k]=v; save(); }
 
 // ============ VAKA KAYDI ALTYAPISI ============
-const APP_VERSION='4.5.1', APP_BUILD='2026-12-03';
+const APP_VERSION='4.5.2', APP_BUILD='2026-12-03';
 const CHANGELOG=[
+ {v:'4.5.2',d:'2026-12-03',items:['Sol menü ve katman dizisi menüsü ayrı kayar; fare tekerleği hangi menünün üstündeyse onu kaydırır']},
  {v:'4.5.1',d:'2026-12-03',items:['Tek tabaka plaka ve katman dizisinde plaka boyu ve eni girilir; IS e numune boyutu olarak geçer, LS DYNA dosyasına yazılır']},
  {v:'4.5.0',d:'2026-12-03',items:['Tek tabaka plaka sayfası: malzeme ve kalınlık seçilir; değerler, IS de aç ve LS DYNA dosyası tek ekranda','Laminat Darbe (IS) bölümüne aktarılır (CLT ile eşdeğer plaka değerleri ve kalınlık)','LS-DYNA ya aktar ekranının adı Sonuçları göster oldu','Sol ağaçta katman yerleşimi kat sayısını gösterir']},
  {v:'4.4.2',d:'2026-12-03',items:['Katman dizisi plakaya konmadıysa uyarı ve Plakaya koy düğmesi','3B modelde katlar açıya göre renklenir']},
@@ -5668,6 +5669,10 @@ function plSize(k,v){ v=parseFloat(String(v).replace(',','.')); if(!(v>0)){ toas
    const g=$('page').querySelector('.sdguide'); if(g&&/kalınlık IS'e birlikte geçer/.test(g.innerHTML)) g.innerHTML=g.innerHTML.replace("kalınlık IS'e birlikte geçer","kalınlık ile plaka boyutu IS'e birlikte geçer");
  }catch(e){ console.error(e); } }; }
 { const o=tekK; tekK=function(v,m,t){ const K=o(v,m,t), f=S.ui.tek||{}; K.text=K.text.replace('$ Birim sistemi: mm, s, ton, N, MPa','$ Birim sistemi: mm, s, ton, N, MPa\n$ Plaka: '+fx(f.Lx||100,1)+' x '+fx(f.Ly||100,1)+' mm (boy x en)'); return K; }; }
+// ---- 4.5.2: iki menü ayrı kayar: fare hangisinin üstündeyse tekerlek onu kaydırır
+{ const st=document.createElement('style'); st.textContent=`#side{overscroll-behavior:contain}
+.acp .tree{max-height:calc(100vh - 96px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+@media (max-width:860px){.acp .tree{max-height:none;overflow:visible}}`; document.head.appendChild(st); }
 
 // ============ Başlat ============
 function migrate(src){ if(!S.ui) S.ui={}; if(!S.ver||S.ver<2){ if(S.ui.wov&&S.ui.wov.shape==='ellipse') S.ui.wov.shape='sine'; S.ver=2; }
