@@ -1689,6 +1689,7 @@ function mcSync() {
       /* 2.10.0: MC 3.9.0 kartı türünü (isModel) ve eksik alanlarını (isMissing) taşır; metal, polimer ve seramik kartları da alınır. */
       const model = ["comp", "metal", "cer"].includes(m.isModel) ? m.isModel : "comp";
       /* 2.16.1: ν = 0 gecerli bir degerdir (Dyneema HB26 capraz katli, Hazzard ve ark. 2018 Tablo 2); 0 ≤ ν < 0.5 kabul edilir. */
+      if (typeof m.nu === "number" && Math.abs(m.nu) < 1e-9) m.nu = 0; /* CLT yuvarlama artigi (ör. 1e-17) sifir sayilir */
       const okNu = x => typeof x === "number" && isFinite(x) && x >= 0 && x < 0.5;
       const tam = ok(m.E_GPa) && ok(m.rho_kg_m3) && okNu(m.nu) && (model === "comp" ? ok(m.Ez_GPa) && ok(m.GIIc) : model === "metal" ? ok(m.sy_MPa) : ok(m.sT_MPa));
       if (!tam) { eksik++; eksikler.push({ name: m.name || id, missing: Array.isArray(m.isMissing) && m.isMissing.length ? m.isMissing : ["E, ν, ρ ve hasar eşiği girdileri (MC 3.9.0 öncesi kart)"] }); return; }
