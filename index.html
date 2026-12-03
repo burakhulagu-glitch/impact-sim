@@ -36,7 +36,7 @@ iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:var(
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 <header>
-  <div class="brand">B3D Malzeme ve Darbe<small>Material Creator 4.7.0 · Impact Simulator (IS) 2.14.0</small></div>
+  <div class="brand">B3D Malzeme ve Darbe<small>Material Creator 4.8.0 · Impact Simulator (IS) 2.15.0</small></div>
   <div class="steps" aria-label="Bölümler">
     <button type="button" class="step" id="sMC" data-s="mc"><b>1</b>Malzeme (MC)</button>
     <button type="button" class="step" id="sDI" data-s="di"><b>2</b>Darbe (IS)</button>
@@ -62,16 +62,19 @@ iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:var(
     if(!b){say('MC henüz yüklenmedi; birkaç saniye sonra yeniden geç.');return;}
     lsSet('bds.mccatalog.v1',JSON.stringify(b.catalog));lsSet('bds.mcmodel.v1',JSON.stringify(b.models));
     let d=null;try{d=fDI.contentWindow&&fDI.contentWindow.DARBE_API?fDI.contentWindow.DARBE_API.mcSync():null;}catch(e){}
+    if(d&&d.opened) scY.di=0;
     const n=b.catalog.materials.length;
     const ek=d&&d.missing&&d.missing.length?` Eksik alan nedeniyle alınmayan ${d.missing.length} kart: `+d.missing.map(x=>x.name).join(', ')+`. Eksik alanlar MC'de kartın altında listelenir.`:'';
     say(d?`MC'den okunan: ${n} · hazır kartla eşleşen: ${d.matched} · listeye eklenen: ${d.added} · eksik alanlı: ${d.incomplete||0}`+(d.opened?` · açılan: ${d.opened}`:'')+'.'+ek:`MC'den ${n} malzeme hazır; darbe bölümü açılınca alınır.`,true);
   }
+  const scY={};
   function show(s){
+    try{ if(cur==='di'&&fDI.contentWindow) scY.di=fDI.contentWindow.scrollY; if(cur==='mc'&&fMC.contentWindow) scY.mc=fMC.contentWindow.scrollY; }catch(e){}
     cur=s;lsSet('b3ddi.kabuk.bolum',s);
     fMC.hidden=s!=='mc';fDI.hidden=s!=='di';
     [['sMC','mc'],['sDI','di']].forEach(([id,k])=>{const e=document.getElementById(id);e.classList.toggle('on',s===k);e.setAttribute('aria-current',s===k?'page':'false');});
     go.textContent=s==='mc'?'Darbeye geç':'Malzemeye dön';
-    if(s==='di'){aktar();setTimeout(()=>{try{fDI.contentWindow.dispatchEvent(new Event('resize'));}catch(e){}},50);}
+    if(s==='di'){aktar();setTimeout(()=>{try{fDI.contentWindow.dispatchEvent(new Event('resize'));if(scY.di)fDI.contentWindow.scrollTo(0,scY.di);}catch(e){}},50);}
     else say("Malzemeleri MC'de hazırla; darbe bölümüne geçince aktarılır.");
   }
   go.addEventListener('click',()=>show(cur==='mc'?'di':'mc'));

@@ -660,7 +660,7 @@ const FIXTURES = [
    PA6 akma dayanımı 60 MPa (Shen ve diğ. 2021, Tablo 1; LS-DYNA kartıyla aynı); çalışma malzemeleri yeniden kalibre edildi. */
 /* 2.10.0 (3 Aralık 2026): numune sıcaklığı çıkarıldı (sıcaklık girişi, çarpanlar, sıcaklık taraması); çözücü 2.8.0.
    23 °C'deki 36 çalışma vakasında sonuçlar 2.9.0 ile aynıdır. */
-const APP_VERSION = "2.14.0";
+const APP_VERSION = "2.15.0";
 
 /* Genel temel malzemeler. Değerler kaynaksız örnek değerlerdir: varsayım etiketi taşır,
    doğrulanmış literatür değeri değildir. Model kalibrasyon parametreleri boştur (null). */
@@ -726,7 +726,7 @@ function resetMats() {
 
 const SHAPES = [
   { id: "hemi", name: "Yarı küresel" }, { id: "flat", name: "Düz" },
-  { id: "cone", name: "Konik" }, { id: "ogive", name: "Ogival" }
+  { id: "cone", name: "Konik" }, { id: "ogive", name: "Ogival (hesaplanmaz)" }
 ];
 const RUN_COLORS = ["--blue", "--red", "--green", "--violet", "--orange", "--teal"];
 
@@ -929,6 +929,7 @@ function fillMatSelect(sel) {
     + `<optgroup label="Kendi malzemeniz">${rest.map(opt).join("")}</optgroup>`;
   $("sMat").value = sel || "";
   const ek = window.__mcEksik || [], ekT = ek.length ? ` Eksik alanı olduğu için listeye alınmayan MC malzemesi: ${ek.map(x => x.name + " (eksik: " + x.missing.join("; ") + ")").join(", ")}. Eksik alanları MC'de "Kaydettiğim malzemeler" ekranında doldurun.` : "";
+  const cb = $("cmpRun"); if (cb) cb.textContent = `${study.length + mc.length} malzemeyi bu enerjide karşılaştır`;
   const inf = $("mcInfo"); if (inf) inf.textContent = (mc.length ? `MC'de kaydettiğiniz ${mc.length} malzeme listede "MC'de kaydettiğiniz malzemeler" başlığı altında.` : "MC'de kaydettiğiniz malzeme yok. MC'de kompozit hesaplayıp kaydedin ya da kaynaklı katı kart ekleyin; üst şeritten bu bölüme geçince listeye gelir.") + ekT;
 }
 function applyMachine(id) {
@@ -1023,8 +1024,8 @@ function checkLimits(S) {
 function geoErrors(S) {
   const e = [];
   if (!(S.Lx > 0) || !(S.Ly > 0)) return e;
-  if (S.fx && S.fx.rect) { const [a, b] = S.fx.rect; if (!((S.Lx >= a && S.Ly >= b) || (S.Lx >= b && S.Ly >= a))) e.push(`Numune ${fmt(S.Lx, 1)} × ${fmt(S.Ly, 1)} mm, seçili dikdörtgen açıklık ${fmt(a, 1)} × ${fmt(b, 1)} mm. Numune açıklığı örtmüyor; bu deney kurulamaz. Numune boyunu ve enini açıklıktan büyük girin ya da açıklığı küçültün.`); }
-  else if (S.open > Math.min(S.Lx, S.Ly)) e.push(`Numune ${fmt(S.Lx, 1)} × ${fmt(S.Ly, 1)} mm, seçili dairesel açıklık Ø${fmt(S.open, 1)} mm. Numune açıklığı örtmüyor; bu deney kurulamaz. Numune boyunu ve enini açıklıktan büyük girin ya da açıklığı küçültün.`);
+  if (S.fx && S.fx.rect) { const [a, b] = S.fx.rect; if (!((S.Lx > a && S.Ly > b) || (S.Lx > b && S.Ly > a))) e.push(`Numune ${fmt(S.Lx, 1)} × ${fmt(S.Ly, 1)} mm, seçili dikdörtgen açıklık ${fmt(a, 1)} × ${fmt(b, 1)} mm. Numune açıklığı örtmüyor; bu deney kurulamaz. Numune boyunu ve enini açıklıktan büyük girin ya da açıklığı küçültün.`); }
+  else if (S.open >= Math.min(S.Lx, S.Ly)) e.push(`Numune ${fmt(S.Lx, 1)} × ${fmt(S.Ly, 1)} mm, seçili dairesel açıklık Ø${fmt(S.open, 1)} mm. Numune açıklığı örtmüyor ya da kenarda kelepçenin tutacağı pay kalmıyor; bu deney kurulamaz. Numune boyunu ve enini açıklıktan büyük girin ya da açıklığı küçültün.`);
   return e;
 }
 function outOfDevice(S) { const M = S.mach; return S.E < M.Emin || S.E > M.Emax || S.mass < M.mMin || S.mass > M.mMax || (S.h > M.hMax && S.v0 > M.vMax); }
@@ -1188,7 +1189,7 @@ function runTest() {
   if (res.blocked) {
     state.current = null; csvState();
     $("results").innerHTML = `<p style="margin:0 0 10px"><span class="mode" data-k="stop">Hesap yapılmadı</span></p><ul class="errs">${res.errors.map(e => `<li>${esc(e)}</li>`).join("")}</ul>`;
-    return;
+    showResults(); return;
   }
   const areal = isFinite(S.mat.rho) && S.mat.rho > 0 ? S.mat.rho * S.t / 1000 : null;
   const run = { id: ++state.runId, S, res, matName: S.matName, areal, show: true, color: RUN_COLORS[(state.runId - 1) % RUN_COLORS.length], warn: checkLimits(S) };
@@ -1249,7 +1250,7 @@ function addInfoIcons() {
 /* ===== 2.4.0: hesaplanan degerlerden hasar gorunumu ===== */
 function damageSVG(run) {
   const m = run.res.m, S = run.S;
-  const a = (S.fixD || 76.2) / 2, t = S.t, R = (S.head.D || 20) / 2;
+  const a = (S.open || 76.2) / 2, t = S.t, R = (S.head.D || 20) / 2;
   const perf = !!m.perforated;
   const w = isFinite(m.xmax) ? m.xmax : 0;
   const W = 420, H = 190, cx = W / 2, cy = 112;
@@ -1286,7 +1287,7 @@ function damageSVG(run) {
    olculer ile hesaplanan hasar kipinin isaretleri eklenir. */
 function damageZoomSVG(run) {
   const m = run.res.m, S = run.S;
-  const a = (S.fixD || 76.2) / 2, t = S.t, R = (S.head.D || 20) / 2;
+  const a = (S.open || 76.2) / 2, t = S.t, R = (S.head.D || 20) / 2;
   const perf = !!m.perforated;
   const w = isFinite(m.xmax) ? m.xmax : 0;
   const kip = String(m.mode || "");
@@ -1349,7 +1350,7 @@ function renderResults(run) {
   let head = `<p style="margin:0 0 12px"><span class="mode" data-k="${modeKey(m.mode)}">${m.mode}</span>
     <span style="color:var(--muted);font-size:14px;margin-left:8px">Test ${run.id}, çözücü ${res.version}</span></p>
     <p class="numune" style="margin:0 0 12px;font-size:14px"><b>${esc(run.matName)}</b>
-    <span style="color:var(--muted)"> · numune ${fmt(S.t, 2)} mm · ${fmt(m.Ei, 2)} J · ${fmt(m.v0, 3)} m/s · ${SHAPES.find(sh => sh.id === S.head.shape).name} uç Ø${fmt(S.head.D, 1)} mm · açıklık Ø${fmt(S.fixD || 76.2, 1)} mm</span></p>`;
+    <span style="color:var(--muted)"> · numune ${fmt(S.t, 2)} mm · ${fmt(m.Ei, 2)} J · ${fmt(m.v0, 3)} m/s · ${SHAPES.find(sh => sh.id === S.head.shape).name} uç Ø${fmt(S.head.D, 1)} mm · ${S.fx && S.fx.rect ? `açıklık ${fmt(S.fx.rect[0], 1)} × ${fmt(S.fx.rect[1], 1)} mm` : `açıklık Ø${fmt(S.open || 76.2, 1)} mm`} · numune ${fmt(S.Lx, 0)} × ${fmt(S.Ly, 0)} mm</span></p>`;
   if (assumed) head += `<p class="warn on">Malzeme sabitleri varsayımdır (kaynaksız örnek). Sonuç doğrulanmış bir öngörü değildir.</p>`;
   if (res.stopped) head += `<p class="warn on"><b>Eşikte durdu:</b> hesap hasar eşiğinde kesildi; aşağıdaki değerler ve eğri yalnız bu ana kadardır.</p>`;
   if (run.outDev) head += `<p class="warn on"><b>Cihaz sınırı dışında:</b> bu sonuç modelin hesabıdır; seçili cihazla bu deney yapılamaz.</p>`;
@@ -1546,7 +1547,7 @@ function exportCurve() {
   for (let i = 0; i < s.t.length; i++) rows.push([dc(s.t[i], 5), dc(s.F[i], 5), dc(s.x[i], 5), dc(s.v[i], 5), dc(s.E[i], 5)].join(";"));
   if (r.res.stopped) rows.push("# kismi egri, esikte durdu: " + r.res.stopped.msg.replace(/;/g, ","));
   if (r.outDev) rows.push("# cihaz siniri disinda: model hesabi, deneyle yapilamaz");
-  rows.push("# test " + r.id + "; malzeme: " + String(r.matName).replace(/;/g, ","));
+  rows.push("# test " + r.id + "; malzeme: " + String(r.matName).replace(/;/g, ",") + "; kalinlik " + r.S.t + " mm; numune " + r.S.Lx + " x " + r.S.Ly + " mm; " + (r.S.fx && r.S.fx.rect ? "aciklik " + r.S.fx.rect.join(" x ") + " mm" : "aciklik D" + r.S.open + " mm") + "; uc " + r.S.head.shape + " D" + r.S.head.D + " mm; IS " + APP_VERSION);
   if (r.src && r.src.source) rows.push("# malzeme kaynagi: " + r.src.source.replace(/[;\n]/g, ","));
   if (r.src && r.src.proxy) rows.push("# GIIc yaklasik: " + (r.src.proxyOn || "baska malzeme").replace(/;/g, ",") + " uzerinde olculmus");
   download(`test_${r.id}_egri.csv`, rows.join("\n"));
@@ -1570,7 +1571,10 @@ function runSweep() {
     }
     if (blockedMsg) { state.sweep = null; drawSweep(); $("swStatus").textContent = "Hesap yapılmadı: " + blockedMsg; return; }
     state.sweep = { pts, perf: null };
-    $("swStatus").textContent = `${pts.length} enerji seviyesi hesaplandı.` + (stoppedN ? ` ${stoppedN} seviye eksik kalibrasyon nedeniyle durduruldu ve grafiğe konmadı.` : "");
+    $("swStatus").textContent = `${pts.length} enerji seviyesi hesaplandı.` + (stoppedN ? ` ${stoppedN} seviye hasar eşiğini aştığı ve eşik sonrası kalibrasyon olmadığı için grafiğe konmadı.` : "");
+    if (pts.length < 2 && stoppedN) { let lo = 0.05, hi = a; if (!simulate(simArgs(S, lo)).stopped) { for (let k = 0; k < 40; k++) { const m = (lo + hi) / 2; if (simulate(simArgs(S, m)).stopped) hi = m; else lo = m; } const Et = lo;
+      $("swStatus").innerHTML = esc($("swStatus").textContent) + ` Bu numunede hasar eşiği yaklaşık ${fmt(Et, 2)} J. <button class="ghost" type="button" id="swFit">0,1 ile ${fmt(Et * 0.98, 2)} J arasında tara</button>`;
+      $("swFit").addEventListener("click", () => { $("swA").value = 0.1; $("swB").value = +(Et * 0.98).toFixed(3); runSweep(); }); } }
     drawSweep();
   }, 30);
 }
@@ -1580,7 +1584,7 @@ function findPerf() {
   const pm = moduleStatus(S.cal, "perf"), dm = moduleStatus(S.cal, "damage");
   if (!pm.ok || !dm.ok || !(S.head.shape === "hemi" || S.head.shape === "flat")) {
     const miss = [...new Set([...dm.miss, ...pm.miss])];
-    $("swStatus").textContent = "Perforasyon eşiği hesaplanamaz: " + (miss.length ? "eksik kalibrasyon: " + miss.join("; ") + "." : "") + (S.head.shape === "cone" || S.head.shape === "ogive" ? " Uç şekli desteklenmiyor." : "");
+    $("swStatus").innerHTML = "Perforasyon eşiği hesaplanamaz: " + (miss.length ? `bu malzeme için hasar sonrası kalibrasyon girilmemiş (${miss.length} değer). <details style="margin-top:4px"><summary style="cursor:pointer;text-decoration:underline">Eksik değerler</summary>${esc(miss.join("; "))}.</details>` : "") + (S.head.shape === "cone" || S.head.shape === "ogive" ? " Uç şekli desteklenmiyor." : "");
     return;
   }
   $("swStatus").textContent = "Aranıyor…";
@@ -1617,19 +1621,22 @@ function pushRun(S, res, color) {
   const run = { id: ++state.runId, S, res, matName: S.matName, areal: isFinite(S.mat.rho) && S.mat.rho > 0 ? S.mat.rho * S.t / 1000 : null, show: true, color, warn: checkLimits(S) };
   state.log.unshift(run); state.current = run; return run;
 }
+function cmpKeys() { return Object.keys(MATS).filter(k => MATS[k].group === "study" || MATS[k].group === "mc"); }
 function runCompare() {
-  const base = readSetup(), keys = Object.keys(MATS).filter(k => MATS[k].group === "study");
+  const base = readSetup(), keys = cmpKeys(), skipped = [];
   state.log.forEach(r => r.show = false);
   let n = 0, stopped = 0;
   keys.forEach((k, i) => {
     const M = MATS[k];
     const S = { ...base, matKey: k, matName: M.name.replace(" (MC)", ""), matOrigin: M.origin, mat: { ...M.constants, model: M.model }, cal: JSON.parse(JSON.stringify(M.calibration)) };
     const res = simulate(simArgs(S));
-    if (res.blocked) return;
-    pushRun(S, res, CMP_COLORS[i % CMP_COLORS.length]); n++; if (res.stopped) stopped++;
+    if (res.blocked) { skipped.push(M.name + " (" + res.errors.join(" ") + ")"); return; }
+    if (geoErrors(S).length) { skipped.push(M.name + " (numune açıklığı örtmüyor)"); return; }
+    const run = pushRun(S, res, CMP_COLORS[i % CMP_COLORS.length]); run.outDev = outOfDevice(S); run.src = { source: M.source || "", proxy: !!M.proxy, proxyOn: M.proxyOn || "" }; n++; if (res.stopped) stopped++;
   });
   renderLog(); drawMain(); if (state.current) renderResults(state.current);
-  $("expStatus").textContent = `${n} malzeme ${fmt(base.E, 1)} J'de hesaplandı.` + (stopped ? ` ${stopped} tanesi hasar eşiğinde durdu (kalibrasyon eksik); kesikli çizgi kısmi eğridir.` : "");
+  $("expStatus").textContent = `${n} malzeme ${fmt(base.E, 1)} J'de hesaplandı.` + (stopped ? ` ${stopped} tanesi hasar eşiğinde durdu (kalibrasyon eksik); kesikli çizgi kısmi eğridir.` : "") + (skipped.length ? ` Hesaplanmayan ${skipped.length}: ${skipped.join("; ")}.` : "");
+  csvState(); saveSession();
 }
 /* MC köprüsü: kabuk MC kataloğunu localStorage'a yazar (bds.mccatalog.v1, bds.mcmodel.v1). Bu çalışmanın kartları
    MC kimliğiyle eşleşirse E ve ρ MC'den güncellenir; eşleşmeyen MC malzemeleri "MC kütüphanesinden" grubuna E, ρ ve ν ile
@@ -1665,7 +1672,7 @@ function mcSync() {
       const tam = ok(m.E_GPa) && ok(m.rho_kg_m3) && ok(m.nu) && (model === "comp" ? ok(m.Ez_GPa) && ok(m.GIIc) : model === "metal" ? ok(m.sy_MPa) : ok(m.sT_MPa));
       if (!tam) { eksik++; eksikler.push({ name: m.name || id, missing: Array.isArray(m.isMissing) && m.isMissing.length ? m.isMissing : ["E, ν, ρ ve hasar eşiği girdileri (MC 3.9.0 öncesi kart)"] }); return; }
       const gsrc = model === "comp" && m.GIIc_src ? ` GIIc kaynağı: ${m.GIIc_src}` : "";
-      MATS[k] = { id: k, name: (m.name || id) + " (MC)", origin: m.GIIc_proxy ? "MC kartı, GIIc yaklaşık" : "MC kartı", source: (m.srcNote ? m.srcNote + "." : "MC kartı " + id + ".") + gsrc, proxy: model === "comp" && !!m.GIIc_proxy, proxyOn: m.GIIc_on || "", model, group: "mc",
+      MATS[k] = { tLam: m.t_mm > 0 ? m.t_mm : null, nPly: m.n_ply || null, tPly: m.t_ply || null, id: k, name: (m.name || id) + " (MC)", origin: m.GIIc_proxy ? "MC kartı, GIIc yaklaşık" : "MC kartı", source: (m.srcNote ? m.srcNote + "." : "MC kartı " + id + ".") + gsrc, proxy: model === "comp" && !!m.GIIc_proxy, proxyOn: m.GIIc_on || "", model, group: "mc",
         constants: { E: m.E_GPa, Ez: model === "comp" ? m.Ez_GPa : null, nu: m.nu, GIIc: model === "comp" ? m.GIIc : null, sy: model === "metal" ? m.sy_MPa : null, sT: model === "cer" ? m.sT_MPa : null, rho: m.rho_kg_m3 }, calibration: emptyCal() };
       added++;
     }
@@ -1673,6 +1680,7 @@ function mcSync() {
   window.__mcEksik = eksikler;
   let want = null, opened = null; try { want = localStorage.getItem("bds.isOpen"); localStorage.removeItem("bds.isOpen"); } catch (e) {}
   if (want) { const w = String(want).toLowerCase(), r = RULES.find(([k, f]) => f(w)), kk = r ? r[0] : "mc_" + w.replace(/[^a-z0-9_]/g, "").slice(0, 30); if (MATS[kk]) opened = kk; }
+  if (!opened && window.__wantMat && MATS[window.__wantMat]) { opened = null; fillMatSelect(window.__wantMat); window.__wantMat = null; }
   fillMatSelect(opened || $("sMat").value); if (opened) applyMat(opened);
   let wantT = null; try { wantT = parseFloat(localStorage.getItem("bds.isOpenT")); localStorage.removeItem("bds.isOpenT"); } catch (e) {}
   if (opened && wantT > 0) { $("sDirect").checked = true; $("sT").disabled = false; $("sT").value = +wantT.toFixed(4); }
@@ -1681,6 +1689,7 @@ function mcSync() {
   let wantP = null; try { wantP = JSON.parse(localStorage.getItem("bds.isOpenP") || "null"); localStorage.removeItem("bds.isOpenP"); } catch (e) {}
   if (opened && Array.isArray(wantP) && wantP[0] > 0 && wantP[1] > 0) { $("sPlies").value = wantP[0]; $("sPlyT").value = wantP[1]; } else if (opened) { $("sPlies").value = ""; $("sPlyT").value = ""; }
   if (opened && $("tSpec")) $("tSpec").click();
+  try { cardThickNote(); saveSession(); } catch (e) {}
   refresh();
   return { catalog: cat.materials.length, matched, added, incomplete: eksik, missing: eksikler, opened: opened ? MATS[opened].name : null };
 }
@@ -1711,9 +1720,39 @@ function selfTest() {
   const e1 = run("st_ti", 2), e2 = run("st_ti", 8); ok("Enerji artınca tepe kuvvet artar", e2.m.Fmax > e1.m.Fmax);
   return { passed: R.filter(r => r.ok).length, total: R.length, results: R };
 }
+/* ===== 2.15.0: oturum kaydı (günlük ve ayarlar yenilemede kaybolmaz) ===== */
+const SESS_KEY = "lvi.session.v1", SESS_IDS = ["machine", "mEmin", "mEmax", "mHmax", "mMmin", "mMmax", "mVmax", "mCell", "hD", "hAng", "hMat", "hMass", "sPlies", "sPlyT", "sT", "sDirect", "sLx", "sLy", "sFix", "sFixD", "sGrav", "inMode", "inE", "inH", "swA", "swB", "swN"];
+let sessT = 0;
+function saveSession() { clearTimeout(sessT); sessT = setTimeout(() => { try {
+  const inputs = {}; SESS_IDS.forEach(id => { const e = $(id); if (e) inputs[id] = e.type === "checkbox" ? e.checked : e.value; });
+  const log = state.log.slice(0, 40).map(r => ({ id: r.id, S: r.S, res: r.res, matName: r.matName, areal: r.areal, show: r.show, color: r.color, warn: r.warn, outDev: r.outDev, src: r.src }));
+  const o = { v: 1, app: APP_VERSION, at: new Date().toISOString(), inputs, mat: $("sMat").value, shape: state.shape, chart: state.chart, runId: state.runId, cur: state.current ? state.current.id : null, log };
+  let s = JSON.stringify(o); while (s.length > 3.5e6 && o.log.length > 1) { o.log.pop(); s = JSON.stringify(o); } localStorage.setItem(SESS_KEY, s);
+} catch (e) { console.warn("oturum kaydedilemedi", e); } }, 300); }
+function loadSession() { let o = null; try { o = JSON.parse(localStorage.getItem(SESS_KEY) || "null"); } catch (e) { o = null; } if (!o || o.v !== 1) return;
+  try { Object.entries(o.inputs || {}).forEach(([id, v]) => { const e = $(id); if (!e) return; if (e.type === "checkbox") e.checked = !!v; else e.value = v; });
+    if (o.shape && SHAPES.some(s => s.id === o.shape)) { state.shape = o.shape; syncShape(); } $("sT").disabled = !$("sDirect").checked; $("inEBox").style.display = $("inMode").value === "E" ? "" : "none"; $("inHBox").style.display = $("inMode").value === "E" ? "none" : "";
+    try { applyFixture(); } catch (e) {}
+    if (o.mat && MATS[o.mat]) { fillMatSelect(o.mat); } else if (o.mat) window.__wantMat = o.mat;
+    state.log = (o.log || []).filter(r => r && r.res && r.S); state.runId = Math.max(o.runId || 0, ...state.log.map(r => r.id), 0); state.current = state.log.find(r => r.id === o.cur) || null;
+    renderLog(); drawMain(); if (state.current) renderResults(state.current); csvState(); refresh();
+  } catch (e) { console.warn("oturum geri yüklenemedi", e); } }
+document.addEventListener("change", e => { if (e.target && (SESS_IDS.includes(e.target.id) || e.target.id === "sMat")) saveSession(); }, true);
+document.addEventListener("click", e => { if (e.target && e.target.closest && e.target.closest("#run, #logClear, #btnReset, .shape, #cmpRun")) setTimeout(saveSession, 50); }, true);
+/* kartta kalınlık varsa (MC laminatı) numune kalınlığıyla karşılaştırılır */
+function cardThickNote() { const M = MATS[$("sMat").value], b = $("cardT"); if (!b) return; const t = $("sDirect").checked ? num("sT") : num("sPlies") * num("sPlyT");
+  if (M && M.tLam > 0 && Math.abs(M.tLam - t) > 1e-6) { b.innerHTML = `Bu kartın kalınlığı ${fmt(M.tLam, 3)} mm; numune kalınlığı ${fmt(t, 3)} mm. <button class="ghost" type="button" id="cardTUse">Kartın kalınlığını kullan</button>`; b.style.display = ""; $("cardTUse").addEventListener("click", () => { $("sDirect").checked = true; $("sT").disabled = false; $("sT").value = M.tLam; if (M.nPly > 0 && M.tPly > 0) { $("sPlies").value = M.nPly; $("sPlyT").value = M.tPly; } refresh(); cardThickNote(); saveSession(); }); }
+  else { b.innerHTML = ""; b.style.display = "none"; } }
+/* alttayken de "Testi başlat" erişilebilir; MC'ye gidip dönünce kaydırma korunur */
+function floatRun() { const r = $("run"); if (!r || !window.IntersectionObserver) return; const f = document.createElement("button"); f.id = "runFloat"; f.type = "button"; f.className = "primary"; f.textContent = "Testi başlat"; f.title = "Testi başlat (ayarlar yukarıda)"; f.style.cssText = "position:fixed;right:22px;bottom:18px;z-index:50;display:none;box-shadow:0 4px 14px rgba(0,0,0,.25)"; f.addEventListener("click", () => r.click()); document.body.appendChild(f);
+  new IntersectionObserver(es => { f.style.display = es[0].isIntersecting ? "none" : ""; }).observe(r); }
 window.DARBE_API = Object.freeze({ version: APP_VERSION, simulate, mcSync, selfTest, runCompare, readSetup, simArgs, get MATS() { return MATS; }, get state() { return state; } });
 
 init();
+try { const sp = document.createElement("p"); sp.id = "cardT"; sp.className = "warn on"; sp.style.display = "none"; $("mcInfo").after(sp); } catch (e) {}
+loadSession(); floatRun();
+["sMat", "sT", "sPlies", "sPlyT", "sDirect"].forEach(id => { const e = $(id); if (e) { e.addEventListener("change", cardThickNote); e.addEventListener("input", cardThickNote); } });
+document.addEventListener("click", e => { const b = e.target && e.target.closest && e.target.closest(".shape"); if (b && b.dataset.s === "ogive") { const r = $("results"); if (r) r.innerHTML = `<p class="warn on">Ogival uç için kaynaklı temas yasası yok; bu sürümde hesaplanmaz. Yarı küresel, düz veya konik uç seçin.</p>`; } }, true);
 renderLog();
 /* 2.7.0: acilista MC aktarimi yapilmaz; program yalniz tam tanimli calisma malzemeleriyle acilir.
    MC kutuphanesi, kullanici ust seritten darbe bolumune gectiginde DARBE_API.mcSync() ile aktarilir. */

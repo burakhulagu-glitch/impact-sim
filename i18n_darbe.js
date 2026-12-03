@@ -1,6 +1,17 @@
 /* Impact Simulator (IS) ve MC + Darbe kabuğu için İngilizce sözlük (i18n.js'ten önce yüklenir).
    B3D_I18N_EXTRA: tam metin kalıpları (sayılar "#"). B3D_I18N_FRAG: tam eşleşme yoksa uygulanan parçalar (uzundan kısaya). */
 window.B3D_I18N_EXTRA = {
+  /* ===== IS 2.15.0 ===== */
+  "Program açıldığında hazır gelen örnek: Al #-T#, # mm, # J. Bu enerjide tepe kuvvet hasar eşiğinin altında kalır ve hesap kalibrasyon gerektirmeden tamamlanır. Eşiği aşan enerjilerde hesap eşikte durur ve sonuç \"eşikte durdu\" diye işaretlenir.": "Example loaded at start: Al #-T#, # mm, # J. At this energy the peak force stays below the damage threshold and the calculation completes without calibration. Above the threshold the calculation stops there and the result is marked \"stopped at threshold\".",
+  "Kartın kalınlığını kullan": "Use the card's thickness",
+  "Testi başlat": "Start test",
+  "Ogival (hesaplanmaz)": "Ogival (not computed)",
+  "Ogival uç için kaynaklı temas yasası yok; bu sürümde hesaplanmaz. Yarı küresel, düz veya konik uç seçin.": "There is no sourced contact law for the ogival tup; it is not computed in this version. Choose a hemispherical, flat or conical tup.",
+  "Eksik değerler": "Missing values",
+  "Eşikte durdu:": "Stopped at threshold:",
+  "Cihaz sınırı dışında:": "Outside the device limits:",
+  "Yaklaşık malzeme girdisi:": "Approximate material input:",
+
   /* ===== IS 2.10.0 ===== */
   "Hasar eşiği modeli": "Damage threshold model",
   "numune # mm · # J · # m/s · Yarı küresel uç Ø# mm · açıklık Ø# mm":
@@ -197,6 +208,7 @@ window.B3D_I18N_EXTRA = {
   "τp × (# + C ln(v#/vref)). Johnson Cook biçiminden uyarlanmış, şekil değiştirme hızı yerine darbe hızı kullanır.": "τp × (# + C ln(v#/vref)). Adapted from the Johnson-Cook form, using impact velocity instead of strain rate."
 };
 window.B3D_I18N_FRAG = [
+  ["malzemeyi bu enerjide karşılaştır","materials compared at this energy"], ["Bu numunede hasar eşiği yaklaşık","Damage threshold of this specimen is about"], ["arasında tara","sweep in this range"], ["Bu kartın kalınlığı","Thickness of this card"], ["numune kalınlığı","specimen thickness"], ["Numune açıklığı örtmüyor ya da kenarda kelepçenin tutacağı pay kalmıyor; bu deney kurulamaz.","The specimen does not cover the opening or leaves no edge for the clamp; this test cannot be set up."],
   ["Literatür sıcaklık çarpanları", "Literature temperature factors are defined from"], [" ile ", " to "], ["°C arasında; bu sıcaklık aralık dışında.", "°C; this temperature is outside that range."],
   ["Literatür çarpanları −50 / 23 / 70 °C (sicaklik_literatur.md); çoğu eğilime dayalı tahmin, doğrulanmadı", "Literature factors at −50 / 23 / 70 °C (sicaklik_literatur.md); mostly trend-based estimates, not verified"],
   ["kuru PA6 Tg 50-60 °C, 70 °C Tg üstünde", "dry PA6 Tg 50-60 °C, 70 °C is above Tg"], ["sıcak dayanım JC", "hot strength from JC"],

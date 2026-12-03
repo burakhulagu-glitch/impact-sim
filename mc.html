@@ -1909,8 +1909,9 @@ function U(k,def){ if(S.ui[k]===undefined) S.ui[k]=def; return S.ui[k]; }
 function setU(k,v){ S.ui[k]=v; save(); }
 
 // ============ VAKA KAYDI ALTYAPISI ============
-const APP_VERSION='4.7.0', APP_BUILD='2026-12-03';
+const APP_VERSION='4.8.0', APP_BUILD='2026-12-03';
 const CHANGELOG=[
+ {v:'4.8.0',d:'2026-12-03',items:['IS e gidecek bölge seçilir; kat sayısı ve kat kalınlığı karta yazılır','Kumaşta tek lifli modda iki lifli düzenler gizlenir; kesit hatası kesit kutusunun yanında, sinüs kesite dönme düğmesiyle','Eski katman malzemesi adları gerçek kalınlıkla düzeltildi; kesit yazıları kesilmez','Başlangıç plakası 100 × 100 mm','Kaynaklı hazır kartlar salt okunur','Açılış yazıları sadeleşti; referans yok satırı gri','İngilizce çeviriye yeni ekranlar eklendi']},
  {v:'4.7.0',d:'2026-12-03',items:['3B görünüm sayfa kaydırmasını yutmaz: yakınlaştırma Ctrl + tekerlek ya da görünüme tıkladıktan sonra','Katman ağacında ekran değişince içerik başı görünür','Son açılan sayfa hatırlanır; ilk açılış Hazır malzemeler','Katman malzemesi adı kalınlıkla güncellenir','Eski adlar (Sonuç malzemesi) düzeltildi','Tek tabakada kaynaklı hazır tabakalar listelenir','IS e laminatla kat sayısı ve kat kalınlığı da gider']},
  {v:'4.6.0',d:'2026-12-03',items:['Tek tabaka plakada 3B görünüm','Orta menü sayfa başlığının altına girmez','Katman yerleşiminde kaydedilmiş malzeme doğrudan seçilir; aynı kalınlıkta yeni katman malzemesi yapılır']},
  {v:'4.5.3',d:'2026-12-03',items:['Katman menüsünün alt kısmı ekran dışında kalıyordu; yükseklik ekranda kalan alana göre ayarlanır','Bir kutudan çıkarken açılan seçim kutusu kapanıyor ve seçim yazılmıyordu; düzeltildi','Katman yerleşiminde satıra tıklayınca kat seçilir; seçili kat 3B modelde gösterilir, taşınır, kopyalanır, silinir']},
@@ -4876,7 +4877,7 @@ function lsStudyApply(quiet){ let nm=0,nf=0; for(const m of [...S.lib.filter(x=>
     for(const [k,v] of Object.entries(G.v)){ if(d[g].v[k]===null||d[g].v[k]===undefined||(fromStudy&&d[g].v[k]!==v)){ d[g].v[k]=v; nf++; any=1; } }
     if(d[g].prov.status==='unknown'||(fromStudy&&d[g].prov.source!==G.prov.source)){ d[g].prov.status=G.prov.status; d[g].prov.source=G.prov.source; } }
   if(any){ nm++; m.editedAt=new Date().toISOString(); } }
-  S.ui.lsStudyLib=LS_STUDY.study; save(); try{ if(location.hash==='#lib') RENDER.lib(); else dynRepaint(); }catch(e){} if(!quiet||nf) toast(nf?`LS-DYNA girdileri: ${nm} malzemede ${nf} alan dolduruldu (kaynaklarıyla)`:'LS-DYNA girdileri zaten dolu; değişiklik yok'); return {materials:nm,fields:nf}; }
+  S.ui.lsStudyLib=LS_STUDY.study; save(); try{ if(location.hash==='#lib') RENDER.lib(); else dynRepaint(); }catch(e){} if(!quiet||nf) toast(nf?`Kaynaklı kartlara darbe girdileri eklendi (${nm} malzeme)`:'Darbe girdileri zaten dolu; değişiklik yok'); return {materials:nm,fields:nf}; }
 setTimeout(()=>{ try{ if(S&&S.ui&&S.ui.lsStudyLib!==LS_STUDY.study) lsStudyApply(true); }catch(e){} }, 1500);
 
 function dynConv(){ return {voigtOrder:CONV.voigtOrder||['11','22','33','23','13','12'],shear:'mühendislik kayma γij = 2 εij; C44 = G23, C55 = G13, C66 = G12',axes:'malzeme eksenleri 1, 2, 3 (UD de 1 lif ekseni; dokumada 1 çözgü, 2 atkı, 3 kalınlık)'}; }
@@ -5750,6 +5751,40 @@ function textFix(root){ if(!root) return; const rep=[[/Sonuç malzemesi olarak k
 { const o=ACPR.mp; ACPR.mp=function(){ o(); try{ const q=$('mpqoss'); if(q&&!q.options.length) q.innerHTML='<option value="">Tüm plaka (otomatik)</option>'; }catch(e){} }; }
 // 8) IS'e laminat giderken kat sayısı ve kat kalınlığı da gönderilir (katlar eşit kalınlıktaysa)
 { const o=lamToIS; lamToIS=function(){ try{ const L=lamISData(); if(L){ let sol=acpSolve(); const z=sol.zones.find(x=>x.id===L.zone); const ts=z?[...new Set(z.plies.map(q=>+q.t.toFixed(6)))]:[]; if(ts.length===1) localStorage.setItem('bds.isOpenP',JSON.stringify([z.plies.length,ts[0]])); } }catch(e){} return o(); }; }
+
+// ============ 4.8.0: R02 ve R03 test raporlarının toplu düzeltmesi ============
+// IS'e hangi bölgenin gideceği seçilir; kat sayısı ve kat kalınlığı karta yazılır
+{ const o=lamISData; lamISData=function(){ const keep=acpSolve; let res=null; const want=S.ui.isZone;
+  if(want){ acpSolve=function(){ const s=keep.apply(this,arguments); const z=s.zones.find(x=>x.id===want&&x.plies.length&&x.lam); if(z) s.zones.forEach(x=>{ x.__a=x.area; if(x!==z) x.area=Math.min(x.area,z.area*0.999); }); return s; }; }
+  try{ res=o(); }finally{ acpSolve=keep; } if(res){ let sol=null; try{ sol=acpSolve(); }catch(e){} const z=sol&&sol.zones.find(x=>x.id===res.zone); if(z){ const ts=[...new Set(z.plies.map(q=>+q.t.toFixed(6)))]; res.nPly=z.plies.length; res.tPly=ts.length===1?ts[0]:null; } } return res; }; }
+{ const o=window.MC_BRIDGE; window.MC_BRIDGE=function(){ const b=o(); try{ const r=b.catalog.materials.find(x=>x.id==='mcl_lam'); const L=r&&lamISData(); if(r&&L){ r.n_ply=L.nPly; if(L.tPly) r.t_ply=L.tPly; } }catch(e){} return b; }; }
+{ const o=ACPR.dyna; ACPR.dyna=function(){ o(); try{ let sol=null; try{ sol=acpSolve(); }catch(e){} const zs=sol?sol.zones.filter(z=>z.plies.length&&z.lam):[]; if(zs.length<2) return; const L=lamISData(); const h=$('acpbody').querySelector('.card h3'); if(!h||!L) return;
+   h.insertAdjacentHTML('afterend',`<div class="fld" style="max-width:520px;margin:4px 0 10px"><label for="iszone">IS'e gidecek bölge (IS tek bölge çözer)</label><select id="iszone" onchange="S.ui.isZone=+this.value;save();setTimeout(RENDER.acp,0)">${zs.map(z=>`<option value="${z.id}" ${z.id===L.zone?'selected':''}>Bölge ${z.id}: ${z.plies.length} kat, ${fx(z.t,3)} mm, alanın %${fx(z.area/(S.acp.plate.Lx*S.acp.plate.Ly)*100,0)}</option>`).join('')}</select></div>`); }catch(e){ console.error(e); } }; }
+// kumaş: tek lifli modda iki lifli düzen düğmeleri gizlenir; kesit hatası kesit kutusunun yanında gösterilir
+{ const o=RENDER.woven; RENDER.woven=function(){ const r=o.apply(this,arguments); try{ const p=S.ui.wov; if(!p||p.cls!=='2d') return r; const hyb=/B/.test(String(p.warp)+String(p.weft));
+   const names=['Tek malzeme','Çözgü A, atkı B','Dama hibrit','Çözgüde değişimli','2A 1B']; const btns=[...document.querySelectorAll('#page button')].filter(b=>names.includes(b.textContent.trim()));
+   if(!hyb){ const par=new Set(btns.map(b=>b.parentElement)); par.forEach(e=>{ e.style.display='none'; let n=e.nextElementSibling; while(n&&n.tagName==='P'&&/harfleri|demet sırası|ortak katı/.test(n.textContent)){ n.style.display='none'; n=n.nextElementSibling; } }); }
+   const seg=document.querySelector('#page .seg'); if(seg&&seg.children.length<2) seg.style.display='none';
+ }catch(e){ console.error(e); } return r; }; }
+{ const o=wvCompute; wvCompute=function(){ const r=o.apply(this,arguments); try{ document.querySelectorAll('.wvsecerr').forEach(x=>x.remove()); const ec=document.querySelector('#page .errcard'); if(!ec) return r;
+   const sel=[...document.querySelectorAll('#page .fld')].find(f=>{ const l=f.querySelector('label'); return l&&l.textContent.trim()==='Demet kesiti'; }); if(!sel) return r; const pct=(ec.textContent.match(/%\s?[\d.,]+/)||[''])[0];
+   sel.insertAdjacentHTML('afterend',`<div class="errbox wvsecerr" style="flex-basis:100%;font-size:.85rem;margin:4px 0 8px">Bu kesitle demetler iç içe geçiyor${pct?' ('+esc(pct)+' çakışma)':''}; tabaka hesaplanmadı. <button class="btn sm" onclick="(function(){ const s=document.querySelector('.wvsecerr').previousElementSibling.querySelector('select'); s.value='sine'; s.dispatchEvent(new Event('change')); })()">Sinüs uyumlu kesite dön</button> ya da demet genişliğini küçültün.</div>`); }catch(e){ console.error(e); } return r; }; }
+// eski katman malzemesi adları gerçek kalınlıkla bir kez düzeltilir; başlangıç plakası 100 × 100 mm
+setTimeout(()=>{ try{ let ch=false; (S.acp.fabrics||[]).forEach(f=>{ if(/kat [\d.,]+ mm/.test(f.name)){ const n=f.name.replace(/kat [\d.,]+ mm/,'kat '+fx(f.t,3)+' mm'); if(n!==f.name){ f.name=n; ch=true; } } });
+  const P=S.acp.plate; if(!S.acp.mplies.length&&P&&P.Lx===600&&P.Ly===400&&!S.ui.plate100){ S.acp.plate={Lx:100,Ly:100,nx:20,ny:20}; (S.acp.oss||[]).forEach(o=>{ if(o.x1===600) o.x1=100; if(o.y1===400) o.y1=100; }); ch=true; } S.ui.plate100=true; if(ch){ save(); if(CUR==='lam') RENDER.acp(); } }catch(e){} },0);
+{ const o=freshState; freshState=function(){ const s=o.apply(this,arguments); try{ s.acp.plate={Lx:100,Ly:100,nx:20,ny:20}; }catch(e){} return s; }; }
+// kesit çiziminde yazılar kesilmez
+{ const o=stackVis; stackVis=function(pl){ return String(o(pl)).replace(/viewBox="0 0 520 /,'viewBox="0 0 860 '); }; }
+// kaynaklı hazır kartlarda değerler salt okunur
+{ const o=libDetailHTML; libDetailHTML=function(m){ let h=o(m); try{ if(m&&m.prov&&m.prov.status==='lit'&&LIBDEF.some(d=>d.id===m.id)) h=`<div class="sdguide" style="margin-bottom:8px">Kaynaklı hazır kart: değerler kaynaktaki gibidir ve burada değiştirilemez. Farklı bir değer için "Yeni malzeme kartı" ile kendi kartınızı kaynağıyla ekleyin.</div>`+h; }catch(e){} return h; }; }
+{ const o=RENDER.lib; RENDER.lib=function(){ const r=o.apply(this,arguments); try{ const m=S.lib.find(x=>x.id===S.ui.libSel); if(m&&m.prov&&m.prov.status==='lit'&&LIBDEF.some(d=>d.id===m.id)){ const d=$('libdetail')||document.querySelector('#page .card + .card')||document.querySelector('#page'); d.querySelectorAll('input:not([type=checkbox]),textarea').forEach(i=>{ if(i.closest('details')&&/kaynak/i.test(i.closest('details').textContent.slice(0,40))) return; i.readOnly=true; i.classList.add('ro'); }); } }catch(e){} return r; }; }
+// açılış yazısı sade: çıkarılan eski kartlar tek cümle
+{ const o=RENDER.lib; RENDER.lib=function(){ const r=o.apply(this,arguments); try{ const g=[...document.querySelectorAll('#page .sdguide')].find(x=>/kütüphaneden çıkarıldı/.test(x.textContent)); if(g){ const n=(S.ui.libMigrated||[]).length; const a=g.querySelector('a'); g.innerHTML=`Eski sürümden kalan, kaynağı girilmemiş ${n} kütüphane kartı çöp kutusuna taşındı. Listede gördüğünüz aynı adlı kartlar kaynaklı yeni kartlardır. `; if(a) g.appendChild(a); } }catch(e){} return r; }; }
+// geri düğmesi geçmişi gösterdiği anlaşılsın
+{ const o=backPaint; backPaint=function(){ o(); try{ const b=$('backbtn'); if(b&&!b.hidden&&!/^← Geri:/.test(b.textContent)) b.textContent=b.textContent.replace(/^← /,'← Geri: '); }catch(e){} }; }
+{ const st=document.createElement('style'); st.textContent=`.scopeline:not([data-scope=failed]) p{color:var(--mut,#5d6b7a)!important}input.ro,textarea.ro{background:var(--t-f6f7f9-bg,#f6f7f9)!important;color:var(--mut,#5d6b7a)}#brand .txt span{white-space:normal!important;overflow:visible!important}`; document.head.appendChild(st); }
+
+{ const o=ACPR.mp; ACPR.mp=function(){ o(); try{ $('acpbody').querySelectorAll('table.list select').forEach(x=>{ const t=x.options[x.selectedIndex]; if(t) x.title=t.textContent; }); }catch(e){} }; }
 
 // ============ Başlat ============
 function migrate(src){ if(!S.ui) S.ui={}; if(!S.ver||S.ver<2){ if(S.ui.wov&&S.ui.wov.shape==='ellipse') S.ui.wov.shape='sine'; S.ver=2; }
