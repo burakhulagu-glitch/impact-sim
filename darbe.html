@@ -273,6 +273,7 @@ button.danger{border-color:var(--red);color:var(--red)}
         <button class="primary" id="run">Testi başlat</button>
         <button id="btnReset" type="button" title="Yapılan testleri ve sonuçları siler. Makine, vurucu ve numune ayarları ile malzeme kütüphanesi değişmez.">Testleri sıfırla</button>
       </div>
+      <p class="hint" id="startNote" style="margin:8px 0 0">Başlangıç örneği: Al 6061-T6, 3 mm, 1 J. Bu enerjide tepe kuvvet hasar eşiğinin altında kalır ve hesap kalibrasyon gerektirmeden tamamlanır. Eşiği aşan enerjilerde hesap eşikte durur ve sonuç "eşikte durdu" diye işaretlenir.</p>
     </section>
 
     <section class="card" aria-label="Sonuçlar">
@@ -659,7 +660,7 @@ const FIXTURES = [
    PA6 akma dayanımı 60 MPa (Shen ve diğ. 2021, Tablo 1; LS-DYNA kartıyla aynı); çalışma malzemeleri yeniden kalibre edildi. */
 /* 2.10.0 (3 Aralık 2026): numune sıcaklığı çıkarıldı (sıcaklık girişi, çarpanlar, sıcaklık taraması); çözücü 2.8.0.
    23 °C'deki 36 çalışma vakasında sonuçlar 2.9.0 ile aynıdır. */
-const APP_VERSION = "2.12.0";
+const APP_VERSION = "2.12.1";
 
 /* Genel temel malzemeler. Değerler kaynaksız örnek değerlerdir: varsayım etiketi taşır,
    doğrulanmış literatür değeri değildir. Model kalibrasyon parametreleri boştur (null). */
@@ -834,7 +835,7 @@ function resetAll() {
   if (!confirm("Yapılan testler ve sonuçlar silinecek. Makine, vurucu ve numune ayarları ile malzeme kütüphanesi değişmez. Sürdürülsün mü?")) return;
   state.log = []; state.current = null; state.runId = 0;
   $("results").innerHTML = `<p class="empty">Malzemeyi ve numune kalınlığını girip Testi başlat’a basın.</p>`;
-  renderLog(); drawMain(); refresh();
+  renderLog(); drawMain(); refresh(); csvState();
 }
 
 /* ===== Arayüz kurulum ===== */
@@ -853,9 +854,11 @@ function init() {
     ${d.note ? `<p class="hint" style="grid-column:1/-1;margin:0">${d.note}</p>` : ""}</div>`).join("");
 
   $("hD").value = 20; $("hAng").value = 45; $("hMat").value = "steel";
-  /* 2.1.0 varsayılan düzen: bu çalışmanın düzeni, Ø76,2 mm kelepçe, 100 × 100 × 3 mm numune, 20 J, HYB01 hibrit */
+  /* 2.12.0 başlangıç örneği: Al 6061-T6, 100 × 100 × 3 mm, Ø76,2 mm kelepçe, Ø20 mm yarı küresel uç, 1 J.
+     Bu enerjide tepe kuvvet (yaklaşık 3,2 kN) plastik çökme eşiğinin (4,58 kN) altında kalır; hesap kalibrasyon
+     gerektirmeden, yalnız kaynaklı malzeme değerleri ve denklemlerle tamamlanır. 20 J eşikte duruyordu. */
   $("sFix").value = "ring76";
-  $("inE").value = 20;
+  $("inE").value = 1;
   $("sDirect").checked = true; $("sT").disabled = false; $("sT").value = 3;
   applyMachine("hitit_tez");
   fillMatSelect("st_al"); applyMat("st_al");

@@ -1909,8 +1909,9 @@ function U(k,def){ if(S.ui[k]===undefined) S.ui[k]=def; return S.ui[k]; }
 function setU(k,v){ S.ui[k]=v; save(); }
 
 // ============ VAKA KAYDI ALTYAPISI ============
-const APP_VERSION='4.4.0', APP_BUILD='2026-12-03';
+const APP_VERSION='4.4.1', APP_BUILD='2026-12-03';
 const CHANGELOG=[
+ {v:'4.4.1',d:'2026-12-03',items:['Örneklerde ve hazır tabaka eklemede kat kalınlıklarının örnek değer olduğu yazıldı']},
  {v:'4.4.0',d:'2026-12-03',items:['Katman yerleşimi: toplam kat sayısı ve toplam kalınlık, kesit çizimi; hızlı eklemede fazladan kat eklenmesi düzeltildi; malzeme ve bölge seçilerek eklenir','3B katman modeli: üst üste binen iç yüzler ve hücre başına lif çizgileri kaldırıldı','Örnekler kaynaklı tabakalarla (Daniel ve Ishai 2006; Hazzard 2018); Genel plaka örneği çalışır','LS-DYNA ya aktar: malzeme ve katman kartları ekranda tablo, .k dosyası indirilir','Örnek şeridi ve 4 adımlı rehber sadeleştirildi']},
  {v:'4.3.2',d:'2026-12-03',items:["Malzemeyi düzenle bölümü ve GIIc, Kaynak kutuları vurgulandı."]},
  {v:'4.3.1',d:'2026-12-03',items:["Kaydettiğim malzemeler: kartın başında Malzemeyi düzenle bölümü; GIIc (J/m²) ve kaynağı doğrudan girilir, yoğunluk ve elastik sabitlere tek tıkla gidilir."]},
@@ -5442,23 +5443,23 @@ function srcPlyMat(k){ const d=SRCPLY[k], C=stiffFromEng(d.e), m={id:'src_'+k,na
   strength:deep(d.str),strengthProv:{status:'lit',note:d.src},units:{C:'GPa',rho:'g/cm³',strength:'MPa'},caseId:null,status:'ok',recipe:null,srcPly:k,savedAt:new Date().toISOString(),appVersion:APP_VERSION};
   const r=GIIC_REF[d.g]; if(r&&typeof dynEmpty==='function'){ m.dyn=dynEmpty(); m.dyn.intf.v.GIIc=r.v; m.dyn.intf.prov={status:'lit',source:r.src+' Ölçüldüğü malzeme: '+r.mat+'.'}; } return m; }
 function srcPlyEnsure(S0,k){ let m=S0.mats.find(x=>x.id==='src_'+k); if(!m){ m=srcPlyMat(k); S0.mats.push(m); } return m; }
-function srcPlyAdd(k){ const had=S.mats.some(x=>x.id==='src_'+k); const m=srcPlyEnsure(S,k); save(); const f=fabAdd(m.id); if(f) toast((had?'':'"'+m.name+'" Kaydettiğim malzemelere eklendi. ')+'Katman malzemesi oluşturuldu; kat kalınlığını Katman malzemeleri ekranında girin.'); }
+function srcPlyAdd(k){ const had=S.mats.some(x=>x.id==='src_'+k); const m=srcPlyEnsure(S,k); save(); const f=fabAdd(m.id); if(f) toast((had?'':'"'+m.name+'" Kaydettiğim malzemelere eklendi. ')+'Katman malzemesi oluşturuldu. Kat kalınlığı 0.25 mm örnek değerdir; kendi kalınlığınızı Katman malzemeleri ekranında girin.'); }
 // örnekler kaynaklı tabakalarla
 function lamBaseSrc(S0,keys,plate){ keys.forEach(k=>srcPlyEnsure(S0,k)); const P=plate||{Lx:100,Ly:100,nx:2,ny:2};
   S0.acp={plate:P,fabrics:[],stackups:[],sublams:[],rosettes:[{id:'r0',name:'Referans 0°',x:0,y:0,ang:0}],oss:[{id:'oAll',name:'Tüm plaka',x0:0,y0:0,x1:P.Lx,y1:P.Ly,ros:'r0'}],mplies:[],loads:{Nx:0,Ny:0,Nxy:0,Mx:0,My:0,Mxy:0},crit:'tsaiwu',selZone:null,hashinS23Assume:false}; return S0.acp; }
-Object.assign(LAM_EXAMPLES.L1,{title:'L1 Simetrik çapraz katman',desc:'AS4/3501-6 karbon/epoksi UD, alttan üste [0/90/90/0], her kat 0.125 mm, toplam 0.50 mm. N = [100, 20, 10] N/mm. Beklenen: B ≈ 0.',
-  build(S0){ const A=lamBaseSrc(S0,['as4']); A.fabrics=[{id:'fC125',name:'AS4 UD, kat 0.125 mm',mat:'src_as4',t:0.125}]; A.stackups=[{id:'sL1',name:'[0/90/90/0]',items:[0,90,90,0].map(a=>({ref:'fab:fC125',ang:a}))}];
+Object.assign(LAM_EXAMPLES.L1,{title:'L1 Simetrik çapraz katman',desc:'AS4/3501-6 karbon/epoksi UD, alttan üste [0/90/90/0], her kat 0.125 mm, toplam 0.50 mm. N = [100, 20, 10] N/mm. Beklenen: B ≈ 0. Kat kalınlıkları kaynaktan değil, örnek olarak seçilmiştir.',
+  build(S0){ const A=lamBaseSrc(S0,['as4']); A.fabrics=[{id:'fC125',name:'AS4 UD, kat 0.125 mm (örnek kalınlık)',mat:'src_as4',t:0.125}]; A.stackups=[{id:'sL1',name:'[0/90/90/0]',items:[0,90,90,0].map(a=>({ref:'fab:fC125',ang:a}))}];
    A.mplies=[{id:'m1',name:'Ana istif',oss:'oAll',ref:'stk:sL1',ang:0,n:1}]; A.loads={Nx:100,Ny:20,Nxy:10,Mx:0,My:0,Mxy:0}; }});
-Object.assign(LAM_EXAMPLES.L2,{title:'L2 Simetrik olmayan açılı',desc:'AS4/3501-6 karbon/epoksi UD, alttan üste [0/45/90], her kat 0.20 mm. B sıfır değildir: çekme ve eğilme birbirine bağlıdır.',
-  build(S0){ const A=lamBaseSrc(S0,['as4']); A.fabrics=[{id:'fC20',name:'AS4 UD, kat 0.20 mm',mat:'src_as4',t:0.2}]; A.stackups=[{id:'sL2',name:'[0/45/90]',items:[0,45,90].map(a=>({ref:'fab:fC20',ang:a}))}];
+Object.assign(LAM_EXAMPLES.L2,{title:'L2 Simetrik olmayan açılı',desc:'AS4/3501-6 karbon/epoksi UD, alttan üste [0/45/90], her kat 0.20 mm. B sıfır değildir: çekme ve eğilme birbirine bağlıdır. Kat kalınlıkları kaynaktan değil, örnek olarak seçilmiştir.',
+  build(S0){ const A=lamBaseSrc(S0,['as4']); A.fabrics=[{id:'fC20',name:'AS4 UD, kat 0.20 mm (örnek kalınlık)',mat:'src_as4',t:0.2}]; A.stackups=[{id:'sL2',name:'[0/45/90]',items:[0,45,90].map(a=>({ref:'fab:fC20',ang:a}))}];
    A.mplies=[{id:'m1',name:'Ana istif',oss:'oAll',ref:'stk:sL2',ang:0,n:1}]; A.loads={Nx:80,Ny:10,Nxy:15,Mx:2,My:-0.5,Mxy:0.25}; }});
-Object.assign(LAM_EXAMPLES.L3,{title:'L3 Karbon ve cam karışık, yamalı',desc:'100 × 100 mm plaka. Ana istif alttan üste [K0, C45, C−45, K90, K90, C−45, C45, K0] (K: AS4 UD 0.125 mm, C: E camı UD 0.20 mm) = 1.30 mm. Sol yarıda üstte ek E camı 0.10 mm yama.',
-  build(S0){ const A=lamBaseSrc(S0,['as4','egl']); A.fabrics=[{id:'fC125',name:'AS4 UD, kat 0.125 mm',mat:'src_as4',t:0.125},{id:'fG20',name:'E camı UD, kat 0.20 mm',mat:'src_egl',t:0.2},{id:'fG10',name:'E camı UD, kat 0.10 mm',mat:'src_egl',t:0.1}];
+Object.assign(LAM_EXAMPLES.L3,{title:'L3 Karbon ve cam karışık, yamalı',desc:'100 × 100 mm plaka. Ana istif alttan üste [K0, C45, C−45, K90, K90, C−45, C45, K0] (K: AS4 UD 0.125 mm, C: E camı UD 0.20 mm) = 1.30 mm. Sol yarıda üstte ek E camı 0.10 mm yama. Kat kalınlıkları kaynaktan değil, örnek olarak seçilmiştir.',
+  build(S0){ const A=lamBaseSrc(S0,['as4','egl']); A.fabrics=[{id:'fC125',name:'AS4 UD, kat 0.125 mm (örnek kalınlık)',mat:'src_as4',t:0.125},{id:'fG20',name:'E camı UD, kat 0.20 mm (örnek kalınlık)',mat:'src_egl',t:0.2},{id:'fG10',name:'E camı UD, kat 0.10 mm (örnek kalınlık)',mat:'src_egl',t:0.1}];
    A.stackups=[{id:'sMain',name:'Ana karışık istif',items:[['fC125',0],['fG20',45],['fG20',-45],['fC125',90],['fC125',90],['fG20',-45],['fG20',45],['fC125',0]].map(([f,a])=>({ref:'fab:'+f,ang:a}))}];
    A.rosettes.push({id:'r30',name:'Yama yönü 30°',x:25,y:50,ang:30}); A.oss.push({id:'oLeft',name:'Sol yarı yaması',x0:0,y0:0,x1:50,y1:100,ros:'r30'});
    A.mplies=[{id:'m1',name:'Ana istif',oss:'oAll',ref:'stk:sMain',ang:0,n:1},{id:'m2',name:'Üst cam yaması',oss:'oLeft',ref:'fab:fG10',ang:90,n:1}]; A.loads={Nx:60,Ny:20,Nxy:10,Mx:1,My:0.5,Mxy:0}; }});
-Object.assign(LAM_EXAMPLES.DEMO,{title:'Genel plaka örneği',desc:'600 × 400 mm plaka; AS4 UD ve AGP370 kumaş; ortada takviye, altta kenar bandı.',
-  build(S0){ const A=lamBaseSrc(S0,['as4','agp'],{Lx:600,Ly:400,nx:60,ny:40}); A.fabrics=[{id:'f1',name:'AS4 UD, kat 0.20 mm',mat:'src_as4',t:0.2},{id:'f2',name:'AGP370 kumaş, kat 0.25 mm',mat:'src_agp',t:0.25}];
+Object.assign(LAM_EXAMPLES.DEMO,{title:'Genel plaka örneği',desc:'600 × 400 mm plaka; AS4 UD ve AGP370 kumaş; ortada takviye, altta kenar bandı. Kat kalınlıkları kaynaktan değil, örnek olarak seçilmiştir.',
+  build(S0){ const A=lamBaseSrc(S0,['as4','agp'],{Lx:600,Ly:400,nx:60,ny:40}); A.fabrics=[{id:'f1',name:'AS4 UD, kat 0.20 mm (örnek kalınlık)',mat:'src_as4',t:0.2},{id:'f2',name:'AGP370 kumaş, kat 0.25 mm (örnek kalınlık)',mat:'src_agp',t:0.25}];
    A.stackups=[{id:'s1',name:'±45 çift',items:[{ref:'fab:f1',ang:45},{ref:'fab:f1',ang:-45}]}]; A.rosettes=[{id:'r1',name:'Referans yönü global',x:0,y:0,ang:0}];
    A.oss=[{id:'o1',name:'Tüm plaka',x0:0,y0:0,x1:600,y1:400,ros:'r1'},{id:'o2',name:'Takviye bölgesi',x0:150,y0:100,x1:450,y1:300,ros:'r1'},{id:'o3',name:'Kenar bandı',x0:0,y0:0,x1:600,y1:60,ros:'r1'}];
    A.mplies=[{id:'p1',name:'Dış kumaş',oss:'o1',ref:'fab:f2',ang:0,n:1},{id:'p2',name:'UD 0',oss:'o1',ref:'fab:f1',ang:0,n:2},{id:'p3',name:'±45',oss:'o1',ref:'stk:s1',ang:0,n:1},{id:'p4',name:'Takviye UD 0',oss:'o2',ref:'fab:f1',ang:0,n:2},{id:'p5',name:'Kenar UD 90',oss:'o3',ref:'fab:f1',ang:90,n:2},{id:'p6',name:'±45 ayna',oss:'o1',ref:'stk:s1',ang:90,n:1},{id:'p7',name:'UD 0 ayna',oss:'o1',ref:'fab:f1',ang:0,n:2},{id:'p8',name:'İç kumaş',oss:'o1',ref:'fab:f2',ang:0,n:1}]; }});
@@ -5498,7 +5499,7 @@ const LAMGUIDE=`<details class="sd lamguide"><summary>Katman dizisi nasıl kurul
    if(A.mplies.length){ const L=lamOssStack((A.oss[0]||{}).id); if(L.length) body.insertAdjacentHTML('beforeend',`<div class="card" style="margin-top:16px"><h3>Kesit <small>${esc((A.oss[0]||{}).name||'')}, alttan üste; renk açıyı gösterir</small></h3>${stackVis(L)}</div>`); }
  }catch(e){ console.error(e); } }; }
 // Malzemeler ekranı: kaynaklı tabaka kartları
-{ const o=ACPR.mat; ACPR.mat=function(){ o(); try{ const body=$('acpbody'); body.insertAdjacentHTML('afterbegin',`<div class="card" style="margin-bottom:16px"><h3>Kaynaklı hazır tabaka malzemeleri <small>değerler makaledeki Tablo 4 ile aynıdır</small></h3>
+{ const o=ACPR.mat; ACPR.mat=function(){ o(); try{ const body=$('acpbody'); body.insertAdjacentHTML('afterbegin',`<div class="card" style="margin-bottom:16px"><h3>Kaynaklı hazır tabaka malzemeleri <small>değerler makaledeki Tablo 4 ile aynıdır</small></h3><p class="note" style="margin:0 0 8px">Kaynaklar malzeme özelliklerini verir; kat kalınlığını siz girersiniz. Eklenen katın 0.25 mm kalınlığı örnek değerdir.</p>
    <table class="list"><tr><th>Tabaka</th><th>E1 / E2 (GPa)</th><th>ρ (g/cm³)</th><th></th></tr>${Object.entries(SRCPLY).map(([k,d])=>`<tr><td>${esc(d.name)}<details class="sd" style="margin-top:4px"><summary>Kaynak</summary><span class="note">${esc(d.src)}</span></details></td><td class="mono">${fx(d.e.E1,2)} / ${fx(d.e.E2,2)}</td><td class="mono">${fx(d.rho,2)}</td><td><button class="btn sm" onclick="srcPlyAdd('${k}')">${BI.plus}Katman malzemesi yap</button></td></tr>`).join('')}</table></div>`); }catch(e){ console.error(e); } }; }
 // ---- 3B: üst üste binen yüzler ve hücre başına lif çizgileri kaldırıldı (gürültü buydu)
 lam3Draw=function(M,zs){ const st=lam3State(), gap=st.explode*M.tmax*zs*0.6; const ix=(i,j)=>j*M.nx+i;
