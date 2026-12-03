@@ -357,22 +357,32 @@ button.danger{border-color:var(--red);color:var(--red)}
    [D]   Davies ve Robinson (1992); Davies ve Zhang (1995) Int J Impact Eng 16:149, doi:10.1016/0734-743X(94)00039-Y: delaminasyon eşiği
    [D732] ASTM D732: zımba kesme dayanımı tanımı tau = F/(pi D t)
    [TH]  Thornton (1997) J Appl Mech 64:383: elastik-tam plastik küre teması (metal ve polimer, 2.3.0)
+   [RB]  Rathbone, Marigo, Dini, van Wachem (2015) Powder Technol 282:2, doi:10.1016/j.powtec.2014.12.055:
+         py = Ay[ν] σy, boşaltma F = kun (α − αmin)^1,5, kun = 4/3 E* √Run, Run = R k αmaks^1,5 / Fmaks (Denk. 1 ve 3)
+   [GR]  Green (2005) Int J Appl Mech Eng 10(3):451: küre temasında ilk akma p0 = C(ν) Sy,
+         C(ν) = 1,30075 + 0,87825 ν + 0,54373 ν² (Denk. 11); Hertz temas yarıçapı a = (3PR/4E*)^(1/3) (Denk. 5)
 */
+/* 2.9.0 (4 Aralık 2026), kaynaksız sabitler kaldırıldı:
+   1) Ay = 1,6 sabiti yerine Ay = C(ν), Green (2005) Denk. 11 [GR].
+   2) Kalıcı iz için etkin boşaltma yarıçapı Rathbone ve diğ. (2015) Denk. 3: Run = R k αmaks^1,5 / Fmaks [RB]
+      (önceki Rp bağıntısının PDF'li kaynağı yoktu).
+   3) Seramikte Roark yük yarıçapı r0, Fd yükündeki Hertz temas yarıçapıdır: r0 = (3 Fd R / 4E*)^(1/3) [GR] Denk. 5
+      (önceki r0 = D/4 varsayımı kaldırıldı). Fd ile r0 birbirine bağlı olduğundan sabit nokta yinelemesiyle çözülür.
+   4) Çelik vurucu: E = 206 GPa, ν = 0,29, Shen ve diğ. (2021) Sci Eng Compos Mater 28:128, Tablo 1 (mermi çeliği). */
 /* 2.7.0 (2 Aralık 2026):
    1) Yerçekimi seçeneği: P.gravity === false iken vurucu ivmesinde g kullanılmaz (a = −F/m) ve emilen enerji
       üst sınırı Ei olur. LS-DYNA modelinde *LOAD_BODY yoktur; LS-DYNA ile karşılaştırmalar yerçekimi kapalı çözülür.
       Arayüzde varsayılan açıktır (gerçek düşen ağırlık deneyi).
    2) Metal plastik çökme yükü: Tresca akma ölçütüyle ankastre dairesel plakanın merkez yükte limit yükü
       P = 2π M0 = π σy t² / 2, M0 = σy t² / 4 (Schumann, Q. Appl. Math. 16 (1958) 61). 2.6.0'daki 4π M0 değeri düzeltildi. */
-const SOLVER_VERSION = "2.8.0";
+const SOLVER_VERSION = "2.9.0";
 const f2 = (v) => v.toFixed(2).replace(".", ",").replace(/-/g, "−");
 const G = 9.81;
 
 /* Vurucu ucu malzemesi: malzeme kartı değil, test düzeneği girdisi. Tipik değerler, varsayım. */
 const HEAD_MATS = {
-  steel: { name: "Sertleştirilmiş çelik (tipik değer, varsayım)", E: 210, nu: 0.30 },
-  ti: { name: "Titanyum alaşım (tipik değer, varsayım)", E: 114, nu: 0.34 },
-  wc: { name: "Tungsten karbür (tipik değer, varsayım)", E: 600, nu: 0.22 }
+  steel: { name: "Çelik (Shen ve diğ. 2021, Tablo 1)", E: 206, nu: 0.29 },
+  ti: { name: "Ti₆Al₄V (ASM veri sayfası)", E: 113.8, nu: 0.342 }
 };
 
 /* Model kalibrasyon parametreleri. Bunlar malzeme sabiti DEĞİLDİR.
@@ -470,12 +480,17 @@ function simulate(P) {
      comp : Davies ve Zhang (1995) delaminasyon eşiği [D]
      metal: ankastre dairesel plakanın merkez yükte plastik çökme yükü P = 2π M0 = π σy t² / 2, Tresca (Schumann 1958) [2.7.0]
      cer  : Roark, ankastre dairesel plaka merkez yük, σmaks = 3P(1+ν)/(2π t²) ln(a/r0') = T, r0' = √(1,6 r0² + t²) − 0,675 t
-            (Young ve Budynas, Roark's Formulas for Stress and Strain, 7. baskı, Tablo 11.2); r0 = uç yarıçapının yarısı (sabit temas yarıçapı varsayımı) */
+            (Young ve Budynas, Roark's Formulas for Stress and Strain, 7. baskı, Tablo 11.2); r0 = Fd yükündeki Hertz temas yarıçapı [GR] */
   let Fd, FdName;
   if (model === "metal") { Fd = Math.PI * mat.sy * 1e6 * t * t / 2; FdName = "Plastik çökme yükü"; }
   else if (model === "cer") {
-    const r0 = Math.min(P.head.D / 4000, 0.5 * a), r0p = r0 < 1.7 * t ? Math.sqrt(1.6 * r0 * r0 + t * t) - 0.675 * t : r0;
-    Fd = 2 * Math.PI * t * t * mat.sT * 1e6 / (3 * (1 + nu) * Math.log(a / r0p)); FdName = "Kırılma yükü (Roark)";
+    /* 2.9.0: r0 = Fd yükündeki Hertz temas yarıçapı [GR] Denk. 5; Roark eşdeğer yarıçapı r0' ile sabit nokta yinelemesi */
+    const Rh0 = P.head.D / 2000, r0pOf = (r0) => r0 < 1.7 * t ? Math.sqrt(1.6 * r0 * r0 + t * t) - 0.675 * t : r0;
+    const FdOf = (r0) => 2 * Math.PI * t * t * mat.sT * 1e6 / (3 * (1 + nu) * Math.log(a / r0pOf(r0)));
+    let r0 = Math.cbrt(3 * FdOf(t) * Rh0 / (4 * Estar));
+    for (let i = 0; i < 60; i++) { const r1 = Math.cbrt(3 * FdOf(r0) * Rh0 / (4 * Estar)); if (Math.abs(r1 - r0) < 1e-12) { r0 = r1; break; } r0 = r1; }
+    if (!(r0pOf(r0) < a)) return { blocked: true, errors: ["Seramik hasar eşiği: Hertz temas yarıçapı kelepçe yarıçapına ulaştı; Roark bağıntısı geçersiz."], version: SOLVER_VERSION };
+    Fd = FdOf(r0); FdName = "Kırılma yükü (Roark)";
   } else { Fd = Math.sqrt(8 * Math.PI ** 2 * E * t ** 3 * mat.GIIc / (9 * (1 - nu * nu))); FdName = "Delaminasyon eşiği"; } // [D]
 
   const dmg = moduleStatus(P.cal, "damage"), prf = moduleStatus(P.cal, "perf");
@@ -495,19 +510,19 @@ function simulate(P) {
   let tPeak = 0, xPeak = 0, Einit = 0, xmax = 0, contactEnd = 0, stopped = null;
   const out = { t: [], F: [], x: [], v: [], E: [] };
 
-  /* 2.3.0: metal ve polimerde yarı küresel uçta elastik-tam plastik temas [TH]: ortalama basınç py = 1,6 σy'ye ulaşınca
-     (Johnson 1985, §6.2, ilk akma p0 = 1,6 Y) yükleme doğrusal sürer: F = Fy + π py R (α − αy); boşaltma Hertz biçiminde,
-     kalıcı iz αp ile (Thornton 1997, J Appl Mech 64:383, doi:10.1115/1.2787319). Ek serbest katsayı yoktur. */
+  /* metal ve polimerde yarı küresel uçta elastik-tam plastik temas [TH][RB]: en büyük temas basıncı py = Ay(ν) σy'ye ulaşınca
+     (Ay = C(ν), Green 2005 Denk. 11 [GR]) yükleme doğrusal sürer: F = Fy + π py R (α − αy); boşaltma Hertz biçiminde,
+     kalıcı iz αp ile; etkin boşaltma yarıçapı Run = R k αmaks^1,5 / Fmaks (Rathbone ve diğ. 2015 Denk. 3 [RB]). */
   const plast = model === "metal" && P.head.shape === "hemi";
-  const Rh = P.head.D / 2000, py = 1.6 * mat.sy * 1e6;
+  const Rh = P.head.D / 2000, Ay = 1.30075 + 0.87825 * nu + 0.54373 * nu * nu, py = Ay * mat.sy * 1e6;   // [GR] Denk. 11
   const ay = plast ? Rh * Math.pow(Math.PI * py / (2 * Estar), 2) : Infinity;
   const Fy = plast ? cl.k * Math.pow(ay, 1.5) : Infinity;
   const Fload = (al) => al <= ay ? cl.k * Math.pow(al, cl.n) : Fy + Math.PI * py * Rh * (al - ay);
   let ap = 0;   // Thornton kalıcı izi (en büyük yükten)
   const thorntonAp = () => {
     if (!plast || Fcmax <= Fy) return 0;
-    const Rp = 4 * Estar / (3 * Fcmax) * Math.pow((2 * Fcmax + Fy) / (2 * Math.PI * py), 1.5);
-    return Math.max(0, amax - Math.pow(3 * Fcmax / (4 * Estar * Math.sqrt(Rp)), 2 / 3));
+    const Run = Rh * cl.k * Math.pow(amax, 1.5) / Fcmax;                                   // [RB] Denk. 3
+    return Math.max(0, amax - Math.pow(3 * Fcmax / (4 * Estar * Math.sqrt(Run)), 2 / 3));   // [RB] Denk. 1: Fmaks = kun (αmaks − αp)^1,5
   };
   const Fc = (al) => {
     if (al <= 0) return 0;
@@ -660,7 +675,7 @@ const FIXTURES = [
    PA6 akma dayanımı 60 MPa (Shen ve diğ. 2021, Tablo 1; LS-DYNA kartıyla aynı); çalışma malzemeleri yeniden kalibre edildi. */
 /* 2.10.0 (3 Aralık 2026): numune sıcaklığı çıkarıldı (sıcaklık girişi, çarpanlar, sıcaklık taraması); çözücü 2.8.0.
    23 °C'deki 36 çalışma vakasında sonuçlar 2.9.0 ile aynıdır. */
-const APP_VERSION = "2.15.1";
+const APP_VERSION = "2.16.0";
 
 /* Genel temel malzemeler. Değerler kaynaksız örnek değerlerdir: varsayım etiketi taşır,
    doğrulanmış literatür değeri değildir. Model kalibrasyon parametreleri boştur (null). */
@@ -1708,7 +1723,7 @@ function selfTest() {
   ok("Düzen kütlesi 2E/v² ile 15,7 kg", Math.abs(2 * 100 / 3.57 ** 2 - 15.7) < 0.05);
   const ti = run("st_ti", 5); ok("Ti6Al4V 5 J elastik, durmadan biter", !ti.blocked && !ti.stopped && ti.m.mode.startsWith("Elastik"));
   ok("Ti 5 J: Thornton temasında kalıcı iz enerji emer (%1 ile %50 arası)", ti.m && ti.m.ratio > 0.01 && ti.m.ratio < 0.5);
-  const sio = simulate({ ...base, v0: Math.sqrt(2 * 0.05 / 15.7), mat: { E: 70, nu: 0.17, sT: 150, rho: 2200, model: "cer" } }); /* öz test girdisi: eşiği aşmayan seramik */
+  const sio = simulate({ ...base, gravity: false, v0: Math.sqrt(2 * 0.02 / 15.7), mat: { E: 70, nu: 0.17, sT: 150, rho: 2200, model: "cer" } }); /* öz test girdisi: eşiği aşmayan seramik (2.9.0: Hertz r0 ile eşik düştü; 0.02 J, yer çekimi kapalı) */
   ok("Seramikte temas elastik kalır (Thornton yalnız metal ve polimer)", sio.m && !sio.stopped && sio.m.mode.startsWith("Elastik") && sio.m.ratio < 0.05);
   const udK = simulate({ ...base, v0: Math.sqrt(2 * 20 / 15.7), mat: TC, cal: cs });
   ok("Kompozit, tam kalibrasyonla 20 J durmadan biter", !udK.blocked && !udK.stopped);
