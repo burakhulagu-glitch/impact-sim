@@ -450,7 +450,8 @@ function simulate(P) {
   const mat0 = P.mat || {};
   const model = mat0.model || "comp";
   const need = model === "comp" ? ["E", "Ez", "nu", "GIIc"] : model === "metal" ? ["E", "nu", "sy"] : ["E", "nu", "sT"];
-  need.forEach(k => { if (!(isFinite(mat0[k]) && mat0[k] > 0)) errors.push(`Malzeme sabiti ${k} eksik veya geçersiz.`); });
+  need.forEach(k => { if (!(isFinite(mat0[k]) && (k === "nu" ? mat0[k] >= 0 : mat0[k] > 0))) errors.push(`Malzeme sabiti ${k} eksik veya geçersiz.`); });
+  /* 2.16.1: ν = 0 kabul edilir (çapraz katlı UHMWPE, Hazzard ve ark. 2018 Tablo 2); diğer sabitler sıfırdan büyük olmalı. */
   /* 2.10.0: numune sıcaklığı çıkarıldı; malzeme sabitleri kartta yazıldığı gibi kullanılır. */
   const mat = { ...mat0, Ez: mat0.Ez || mat0.E };
   if (isFinite(mat.nu) && mat.nu >= 0.5) errors.push("Poisson oranı 0,5'ten küçük olmalı.");
