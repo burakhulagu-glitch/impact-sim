@@ -1909,8 +1909,9 @@ function U(k,def){ if(S.ui[k]===undefined) S.ui[k]=def; return S.ui[k]; }
 function setU(k,v){ S.ui[k]=v; save(); }
 
 // ============ VAKA KAYDI ALTYAPISI ============
-const APP_VERSION='4.3.0', APP_BUILD='2026-12-03';
+const APP_VERSION='4.3.1', APP_BUILD='2026-12-03';
 const CHANGELOG=[
+ {v:'4.3.1',d:'2026-12-03',items:["Kaydettiğim malzemeler: kartın başında Malzemeyi düzenle bölümü; GIIc (J/m²) ve kaynağı doğrudan girilir, yoğunluk ve elastik sabitlere tek tıkla gidilir."]},
  {v:'4.3.0',d:'2026-12-03',items:["Kaydettiğim malzemeler: Darbe (IS) için eksik alanlar kartın başında kırmızı kutuda; listede IS için hazır veya eksik etiketi.","GIIc eksikse lif ailesine ve biçimine (tek yönlü veya kumaş) göre PDF'li ölçümden öneri: değer, kaynak, ölçüldüğü malzeme; kullanıcı onaylarsa kaynağıyla girilir.","Kaydetme sonrası eksik alan bildirimi ve karta git düğmesi."]},
  {v:'4.2.0',d:'2026-12-03',items:["Kumaş kompozit: varsayılan tek lifli kumaş; iki lifli (intraply hibrit) seçenekle açılır.","Katman dizisi menüden açılınca ilk adımdan (Malzemeler) başlar.","Katman dizisinin Malzemeler adımında kütüphanedeki kaynaklı katı kartından tek tabaka katı izotrop malzeme eklenir."]},
  {v:'4.1.0',d:'2026-12-03',items:["Kütüphane yalnız kaynaklı kartlardan oluşur: T300, AS4, E camı, S camı (Daniel ve Ishai Tablo A.1, A.2), üç epoksi (Tablo A.3), PA6 (Shen 2021), Al 6061-T6 ve Ti6Al4V (ASM veri sayfası, Lesuer), SiO₂ (Herasil 102), Al₂O₃ ve SiC (Munro 1997).","Kaynaksız kartlar yüklemede çöp kutusuna taşınır; demo sonuç malzemeleri kaldırıldı ve yeniden üretilmez. Listede durum etiketi yok; kaynak metni kartın Kaynak bilgisi bölümünde.","Yeni malzeme kartı ekranı: metal, seramik, polimer, lif ve reçine; her alanın veri sayfasındaki adı yazılı, kaynak zorunlu.","Menü adları sadeleşti: Seç, Oluştur, Kullan; Hazır malzemeler, Yeni malzeme kartı, Kumaş kompozit, Dolgulu kompozit, Katman dizisi.","Kumaş ekranında 3B örgü ve halat sekmeleri Gelişmiş altındaki Özel örgüler ekranına taşındı."]},
@@ -5403,6 +5404,20 @@ function isTopHTML(m){ if(!m||matKindOf(m)==='cell') return ''; const r=isNeedsM
 { const o=RENDER.mats; RENDER.mats=function(){ const r=o.apply(this,arguments); try{ document.querySelectorAll('#page .ritem, #page .mcard').forEach(it=>{ const id=(it.getAttribute('onclick')||'').match(/matSel='([^']+)'/); if(!id) return; const m=S.mats.find(x=>x.id===id[1]); if(!m||matKindOf(m)==='cell') return; const n=isNeedsMat(m); if(!it.querySelector('.isbad')) it.insertAdjacentHTML('beforeend',n.ok?'<div class="isbad"><span class="chip ok">IS için hazır</span></div>':'<div class="isbad"><span class="chip bad">IS için eksik</span></div>'); }); }catch(e){ console.error(e); } return r; }; }
 // kaydedince eksik varsa hemen söylenir
 { const o=saveMat; saveMat=function(){ const n0=S.mats.length; const r=o.apply(this,arguments); try{ if(S.mats.length>n0){ const m=S.mats[S.mats.length-1]; const n=isNeedsMat(m); if(!n.ok) setTimeout(()=>toast(`"${m.name}" kaydedildi. Darbe (IS) için eksik: ${n.missing.map(t=>t.replace(/\s*\(.*$/,'')).join(', ')}. "Kaydettiğim malzemeler" ekranında tamamlayın.`,{label:'Aç',fn:()=>{ S.ui.matSel=m.id; go('mats'); }}),400); } }catch(e){ console.error(e); } return r; }; }
+
+// ============ 4.3.1: Malzemeyi düzenle: IS alanları kartın başında doğrudan girilir ============
+function giicSave(id){ const m=S.mats.find(x=>x.id===id); if(!m) return; const v=Number(String($('gi_v').value||'').trim().replace(',','.')), src=String($('gi_s').value||'').trim();
+  if(!(v>0)){ toast('GIIc sıfırdan büyük bir sayı olmalı (J/m²)'); return; } if(src.length<5){ toast('Kaynak yazılmalı; kaynaksız değer kaydedilmez'); return; }
+  const d=dynGet(m); d.intf.v.GIIc=v/1000; d.intf.prov={status:'lit',source:src}; save(); RENDER.mats(); toast('GIIc kaydedildi'); }
+function matEditOpen(){ const el=$('matdetail'); if(!el) return; const ds=[...el.querySelectorAll('details')]; const t=ds.find(d=>/Değerleri düzenle/.test(d.querySelector('summary').textContent)); if(t){ t.open=true; t.scrollIntoView({behavior:'smooth',block:'start'}); } }
+{ const o=isTopHTML; isTopHTML=function(m){ let h=o(m); try{ if(!m||matKindOf(m)==='cell') return h; const d=dynNorm(m.dyn), g=d.intf.v.GIIc, src=(d.intf.prov&&d.intf.prov.source)||'';
+    const form=`<div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--line);color:var(--ink)"><b>Malzemeyi düzenle</b>
+     <div class="row" style="margin-top:6px"><div class="fld" style="width:180px"><label for="gi_v">GIIc (J/m²)</label><input id="gi_v" type="text" inputmode="decimal" value="${g>0?fx(g*1000,0):''}" placeholder="örneğin 880"></div>
+     <div class="fld" style="flex:1;min-width:220px"><label for="gi_s">Kaynak</label><input id="gi_s" value="${esc(src)}" placeholder="Yazar, yıl, dergi; tablo veya şekil"></div>
+     <button class="btn sm" style="align-self:flex-end" onclick="giicSave('${m.id}')">Kaydet</button></div>
+     <span class="sdhelp">GIIc: katmanların birbiri üzerinde kayarak ayrılması için gereken enerji (mod II kırılma tokluğu, ENF deneyiyle ölçülür). IS kompozitte hasarın başladığı kuvveti bu değerden hesaplar.</span>
+     <div style="margin-top:6px"><button class="btn ghost sm" onclick="matEditOpen()">Yoğunluk ve elastik sabitleri düzenle</button></div></div>`;
+    const i=h.lastIndexOf('</div>'); return i>0?h.slice(0,i)+form+h.slice(i):h+form; }catch(e){ console.error(e); return h; } }; }
 
 // ============ Başlat ============
 function migrate(src){ if(!S.ui) S.ui={}; if(!S.ver||S.ver<2){ if(S.ui.wov&&S.ui.wov.shape==='ellipse') S.ui.wov.shape='sine'; S.ver=2; }
