@@ -1909,8 +1909,9 @@ function U(k,def){ if(S.ui[k]===undefined) S.ui[k]=def; return S.ui[k]; }
 function setU(k,v){ S.ui[k]=v; save(); }
 
 // ============ VAKA KAYDI ALTYAPISI ============
-const APP_VERSION='3.9.0', APP_BUILD='2026-12-03';
+const APP_VERSION='4.0.0', APP_BUILD='2026-12-03';
 const CHANGELOG=[
+ {v:'4.0.0',d:'2026-12-03',items:["Sade arayüz: menü dört adıma indi (Malzeme seç, Yeni malzeme oluştur, Kaydet ve kullan); hücresel yapılar, STEP, hesap kayıtları, dışa aktarma, RVE anlatımı, doğrulama ve yardım kapalı Gelişmiş grubunda.","Yeni Katı malzeme ekranı: metal, seramik veya polimer plaka dört değer, hasar eşiği girdisi ve zorunlu kaynakla eklenir; kart doğrudan IS listesine gider.","Sonuç malzemeleri adı Kaydettiğim malzemeler oldu; ekranda IS'e aktarım açıklaması ve Darbe bölümüne geçiş düğmesi var.","İkincil bölümler kapalı başlar; başlıkta ne işe yaradığı yazar, açık/kapalı durumu hatırlanır. Hesap ekranlarında Nasıl kullanılır kutusu.","Kütüphane kartında temel değerler açık; ısıl özellikler, kaynak bilgisi ve bağlı kayıtlar kapalı başlıklarda.","Üst çubuk ile sayfa arasında belirgin ayırıcı çizgi.","Tek yönlü RVE görünümünde lif yüzeyi düzgün gölgelenir (düz yüzlü kırık görüntü giderildi; kesit 256 parçalı).","Hesap çekirdeği, kayıt yapısı ve IS köprüsü değişmedi."]},
  {v:'3.9.0',d:'2026-12-03',items:["Darbe simülatörü (IS) için gereken alanlar her kartta gösterilir: kompozit plakada E, Ez, ν, ρ ve GIIc; metal ve polimerde E, ν, ρ ve σy; seramik ve camda E, ν, ρ ve T. Eksik alanlar listelenir, hiçbir değer türetilmez.","LS-DYNA modelleri bölümüne 'Darbe simülatörü (IS) hasar eşiği girdileri' (σy, T) eklendi. Köprü bu alanları ve eksik alan listesini IS'e taşır. Kafes ısı iletimi ve hesap çekirdeği değişmedi."]},
  {v:'3.8.1',d:'2026-11-29',items:["Tek yonlu FE RVE ekraninda ag sinir degeri 160'tan 600'e cikarildi; yakinsama taramasi gerektiren yuksek lif oranli kesitler (ornek Vf 0,83) artik ekrandan da cozulebiliyor. Cozucu ve kayit bicimi degismedi.","Arayuz dili: malzeme kaynak uyarisinin Ingilizce karsiligi eklendi (i18n.js); MC ekranlarinda cevrilmemis metin kalmadi."]},{v:'3.8.0',d:'2026-11-22',items:["Kafes ısı iletimi: düğüm bölgesi düzeltmesi. Her çubuk ucunda komşu çubuklarla birleşen geometrik boy c = r / tan(θmin/2) hesaplanır; bunun f payı ısıl dirençsiz sayılır. Varsayılan f = 0,31 (Ansys Material Designer oktet kafes çözümlerinden); f = 0 önceki (3.7.0) model ve Lemlich bağıntısıdır. Mekanik kiriş çözümü değişmedi."]},
  {v:'3.6.0',d:'2026-11-21',items:["Tek yönlü kompozit: yöntem karşılaştırmasında her analitik yöntemin FE RVE ye göre E2 ve G12 sapması (yeşil: %10 içinde) ve kaynağı doğrulanmamış lif veya matris için uyarı.","BS 2.10.0 ile birlikte: balistik sonuçlarda geçerlik (güven) göstergesi."]},
@@ -5108,6 +5109,156 @@ function isNeedsHTML(r){ const mt={metal:'metal ve polimer, plastik çökme eşi
       const n=isNeedsMat(m), E=(m.eng.E1+m.eng.E2)/2, row={id,name:m.name,E_GPa:isPos(E)?+E.toPrecision(6):null,nu:typeof m.eng.nu12==='number'?+m.eng.nu12.toPrecision(6):null,rho_kg_m3:+(m.rho*1000).toPrecision(6),sourceStatus:'computed',sourceNote:'MC '+APP_VERSION+'; E düzlem içi ortalama (E1+E2)/2',isModel:'comp',isMissing:n.missing};
       if(isPos(m.eng.E3)) row.Ez_GPa=+m.eng.E3.toPrecision(6); if(n.GIIc) row.GIIc=n.GIIc; rows.push(row); }
   }catch(e){ console.error(e); } return b; }; }
+
+// ============ 4.0.0: Sade arayüz ============
+// Yalnız görünüm ve yönlendirme katmanı. Hesap çekirdeği, kayıtlar, vaka yapısı ve IS köprüsü değişmez.
+// Menü dört adıma iner, ileri sayfalar "Gelişmiş" altında kapalı durur; ikincil bölümler kapalı başlar ve başlığında ne işe yaradığı yazar.
+(function(){ const st=document.createElement('style'); st.textContent=`
+header.top{border-bottom:2px solid color-mix(in srgb,var(--ink) 25%,transparent)!important;box-shadow:0 3px 8px rgba(16,24,40,.07)}
+#flowstrip{display:none!important}
+details.sd{border:1px solid var(--line);border-radius:14px;background:var(--panel);margin-top:16px;box-shadow:var(--sh)}
+details.sd>summary{cursor:pointer;list-style:none;padding:13px 18px;display:block}
+details.sd>summary::-webkit-details-marker{display:none}
+details.sd>summary .t{font-weight:600;font-size:.95rem;display:flex;align-items:center;gap:8px}
+details.sd>summary .t::before{content:'▸';color:var(--acc);display:inline-block;transition:transform .15s}
+details.sd[open]>summary .t::before{transform:rotate(90deg)}
+details.sd>summary .d{display:block;font-size:.8rem;color:var(--mut);margin:3px 0 0 18px;line-height:1.45}
+details.sd[open]>summary{border-bottom:1px solid var(--line)}
+details.sd>.card{border:0!important;box-shadow:none!important;margin:0!important;background:transparent!important}
+details.sd>.sdb{padding:12px 18px 14px}
+.sdguide{border:1px solid color-mix(in srgb,var(--acc) 35%,transparent);background:var(--accL);border-radius:12px;padding:12px 16px;margin:0 0 16px;font-size:.86rem;line-height:1.55}
+.sdguide ol{margin:6px 0 0;padding-left:20px}.sdguide b{color:var(--acc2,var(--acc))}
+.sdis{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.sdhelp{display:block;font-size:.76rem;color:var(--mut);margin-top:3px;line-height:1.4}
+.sdkind{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 12px}
+.sdkind button{font:inherit;font-size:.86rem;border:1px solid var(--line2,var(--line));background:var(--panel);border-radius:10px;padding:9px 14px;cursor:pointer;text-align:left}
+.sdkind button.on{border-color:var(--acc);box-shadow:0 0 0 2px color-mix(in srgb,var(--acc) 25%,transparent);font-weight:600}
+.sdkind button small{display:block;font-weight:400;color:var(--mut);font-size:.74rem}
+#nav details.navadv{margin-top:6px}
+#nav details.navadv>summary{cursor:pointer;list-style:none;font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;font-weight:600;color:#8ea3ba;padding:10px 16px}
+#nav details.navadv>summary::-webkit-details-marker{display:none}
+#nav details.navadv>summary::before{content:'▸ '}#nav details.navadv[open]>summary::before{content:'▾ '}
+`; document.head.appendChild(st); })();
+
+// --- Menü: dört adım ve kapalı Gelişmiş grubu
+{ const old={}; PAGES.forEach(p=>{ if(p.id) old[p.id]=p; });
+  const T=(id,t,s)=>Object.assign({},old[id]||{id},{id,t,s});
+  PAGES.length=0;
+  [{h:'Malzeme seç',n:1},
+   T('lib','Malzeme kütüphanesi','Hazır lif, reçine ve katı malzeme kartları. Bir kart seçin ve sağdaki "Sonraki adım" düğmeleriyle devam edin.'),
+   {h:'Yeni malzeme oluştur',n:2},
+   T('solid','Katı malzeme','Metal, seramik veya polimer plakayı kaynaklı değerleriyle ekleyin. Kaydedilen kart Darbe (IS) bölümüne gider.'),
+   T('ud','Tek yönlü kompozit','Lif ve reçineden tek yönlü (UD) tabaka hesaplar.'),
+   T('woven','Kumaş ve intraply hibrit','Örgü kumaşı ya da iki lifin aynı kumaşta örüldüğü intraply hibrit tabakayı hesaplar.'),
+   T('inc','Partikül ve kısa elyaf','Dolgulu veya kısa elyaflı malzemeyi hesaplar.'),
+   {h:'Kaydet ve kullan',n:3},
+   T('mats','Kaydettiğim malzemeler','Hesaplayıp kaydettiğiniz kompozitler. Bu listedeki malzemeler Darbe (IS) bölümüne otomatik aktarılır.'),
+   T('lam','Laminat tasarımı','Kaydettiğiniz tabakalarla katman dizisi kurar.'),
+   {h:'Gelişmiş',adv:true},
+   ...['cell','step','cases','export','rve','audit','help'].filter(id=>old[id]).map(id=>old[id])
+  ].forEach(p=>PAGES.push(p));
+  ICON.solid='<svg viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg>';
+  buildNav=function(){ let h='', inAdv=false; const cg=pageGroup(CUR); const advIds=PAGES.slice(PAGES.findIndex(p=>p.adv)).filter(p=>p.id).map(p=>p.id);
+    for(const p of PAGES){ if(p.h){ if(p.adv){ inAdv=true; h+=`<details class="navadv"${advIds.includes(CUR)||S.ui.navAdv?' open':''} ontoggle="S.ui.navAdv=this.open;save()"><summary>${esc(p.h)}</summary>`; continue; }
+        h+=`<h6 class="${cg===p?'cur':''}">${p.n?`<span class="gn">${p.n}</span>`:''}${esc(p.h)}</h6>`; continue; }
+      const badge=p.id==='cases'?S.cases.length:p.id==='mats'?S.mats.length:p.id==='lam'&&S.acp.mplies.length?S.acp.mplies.length:null;
+      h+=`<a class="${p.id===CUR?'on':''}" title="${esc(p.s||p.t)}" ${p.id===CUR?'aria-current="page"':''} onclick="go('${p.id}')">${ICON[p.id]||''}<span class="lbl">${esc(p.t)}</span>${badge!==null?`<span class="badge">${badge}</span>`:''}</a>`;
+      if(p.id==='lam'&&CUR==='lam') h+=`<div class="sub">${ACPNODES.filter(Boolean).map(x=>`<a class="${(S.ui.acpNode||'fab')===x[0]?'on':''}" onclick="lamNode('${x[0]}')">${x[1]}</a>`).join('')}</div>`; }
+    if(inAdv) h+='</details>'; $('nav').innerHTML=h; };
+}
+
+// --- Üstteki dört adım şeridi: tek satır yönlendirme
+matFlowHTML=function(on){ const st=[[1,'Malzeme seç','lib'],[2,'Yeni malzeme oluştur','ud'],[3,'Kaydet','mats'],[4,'Darbe (IS) bölümünde kullan','mats']];
+  return `<div class="sdguide"><b>İş akışı:</b> ${st.map(([n,t,r])=>`<a href="javascript:void 0" onclick="go('${r}')" style="${on===n?'font-weight:700;text-decoration:underline':''}">${n}. ${t}</a>`).join(' → ')}</div>`; };
+
+// --- Kapalı bölümler: başlık, ne işe yaradığı ve açık/kapalı durumunun hatırlanması
+const SD_MAP=[
+ ['ud','Sonlu eleman RVE','Sonlu eleman hesabı (isteğe bağlı)','Analitik sonuç için gerekmez. Lif dizilimini bilgisayarda çözerek daha ayrıntılı sonuç almak istediğinizde açın.'],
+ ['ud','RVE bilgisi','Sonlu eleman çözüm ayrıntıları','Ağ, yakınsama ve gerçekleşen lif oranı. Yalnız sonlu eleman hesabı yapıldıysa dolu gelir.'],
+ ['ud','Yöntem karşılaştırması','Yöntemleri karşılaştır','Aynı tabakanın Mori Tanaka, Halpin Tsai, Chamis ve sonlu eleman sonuçları yan yana.'],
+ ['inc','3B voksel FE','Sonlu eleman hesabı (isteğe bağlı)','Analitik sonuç için gerekmez. Dolguyu bilgisayarda üç boyutlu çözmek istediğinizde açın.'],
+ ['woven','Hedef lif hacim oranından','İplik genişliğini lif oranından bul (isteğe bağlı)','Hedef lif hacim oranını biliyor, iplik genişliğini bilmiyorsanız açın.'],
+ ['woven','Çözüm ayarları','Hesap ayarları (isteğe bağlı)','Varsayılan ayarlar çoğu kumaş için yeterlidir.'],
+ ['woven','3B voksel FE','Sonlu eleman hesabı (isteğe bağlı)','Analitik sonuç için gerekmez. Birim hücreyi bilgisayarda üç boyutlu çözmek istediğinizde açın.'],
+ ['cell','Sonuç','Sonuç ayrıntıları','Hesaplanan rijitlik ve yön değerleri.']];
+function sdWrap(card,key,t,d){ const det=document.createElement('details'); det.className='sd'; const o=(S.ui.sdOpen||{})[key]; if(o) det.open=true;
+  det.innerHTML=`<summary><span class="t">${esc(t)}</span><span class="d">${esc(d)}</span></summary>`; card.parentNode.insertBefore(det,card); det.appendChild(card);
+  det.addEventListener('toggle',()=>{ S.ui.sdOpen=Object.assign({},S.ui.sdOpen||{},{[key]:det.open}); save(); if(det.open) setTimeout(()=>window.dispatchEvent(new Event('resize')),30); }); return det; }
+function sdGuide(id){ const G={
+  ud:['Lif ve reçineyi seçin (kısa listede yoksa "Listeden malzeme seç…").','Lif hacim oranını girin.','Sağdaki sonuçtan bir yöntem seçip adını yazın ve kaydedin. Kaydedilen tabaka "Kaydettiğim malzemeler" listesine ve oradan Darbe (IS) bölümüne gider.'],
+  woven:['Kumaş türünü seçin: tek lifli kumaş ya da iki lifli intraply hibrit.','Demet malzemelerinde her yönün lifini ve reçineyi seçin.','Tabaka özelliklerini inceleyip kaydedin.'],
+  inc:['Dolguyu ve reçineyi seçin.','Dolgu oranını ve şeklini girin.','Sonucu inceleyip kaydedin.'] }[id];
+  return G?`<div class="sdguide"><b>Nasıl kullanılır?</b><ol>${G.map(x=>`<li>${esc(x)}</li>`).join('')}</ol></div>`:''; }
+function sdPost(id){ const pg=$('page'); if(!pg) return;
+  for(const [p,pre,t,d] of SD_MAP){ if(p!==id) continue; pg.querySelectorAll('.card').forEach(c=>{ if(c.closest('details.sd')) return; const h=c.querySelector('h3'); if(h&&h.textContent.trim().startsWith(pre)) sdWrap(c,id+':'+pre,t,d); }); }
+  const g=sdGuide(id); if(g&&!pg.querySelector('.sdguide')) pg.insertAdjacentHTML('afterbegin',g); }
+['ud','inc','woven','cell'].forEach(id=>{ const o=RENDER[id]; if(typeof o!=='function') return; RENDER[id]=function(){ const r=o.apply(this,arguments); try{ sdPost(id); }catch(e){ console.error(e); } return r; }; });
+
+// --- Kütüphane kartı: temel değerler açık, gerisi kapalı başlıklarda
+function sdBox(t,d,inner,key){ const o=(S.ui.sdOpen||{})[key]; return `<details class="sd"${o?' open':''} ontoggle="S.ui.sdOpen=Object.assign({},S.ui.sdOpen||{},{'${key}':this.open});save()"><summary><span class="t">${esc(t)}</span><span class="d">${esc(d)}</span></summary><div class="sdb">${inner}</div></details>`; }
+{ const o=libDetailHTML; libDetailHTML=function(m){ const h=o(m); try{ const w=document.createElement('div'); w.innerHTML=h; const c=w.querySelector('.card'); if(!c) return h;
+    const adv=['alpha','k','alpha1','alpha2','k1','k2','sf']; const advF=[...c.querySelectorAll('[data-libf]')].filter(i=>adv.includes(i.dataset.libf)).map(i=>i.closest('.fld'));
+    const kpi=c.querySelector('.kpi'); const tmp=document.createElement('div'); advF.forEach(f=>tmp.appendChild(f)); const advRow=`<div class="row">${tmp.innerHTML}</div>${kpi?kpi.outerHTML:''}`; if(kpi) kpi.remove();
+    const H=[...c.querySelectorAll('h4')]; const take=(h4)=>{ const out=[]; let n=h4.nextElementSibling; while(n&&n.tagName!=='H4'&&!n.classList.contains('warn')&&!(n.classList.contains('note')&&n.querySelector('b'))){ const nx=n.nextElementSibling; out.push(n); n=nx; } return out; };
+    const hDev=H.find(x=>/devam et/.test(x.textContent)), hSrc=H.find(x=>/Veri kaynağı/.test(x.textContent)), hLnk=H.find(x=>/Bağlı kayıtlar/.test(x.textContent));
+    if(hDev){ hDev.textContent='Sonraki adım: bu malzemeyle ne yapmak istiyorsunuz?'; take(hDev).forEach(n=>{ if(n.tagName==='P') n.remove(); }); }
+    let srcHTML='', lnkHTML=''; if(hSrc){ const ns=take(hSrc); srcHTML=ns.map(n=>n.outerHTML).join(''); ns.forEach(n=>n.remove()); hSrc.remove(); }
+    if(hLnk){ const ns=take(hLnk); lnkHTML=ns.filter(n=>!(n.tagName==='P'&&/Varsayılan kitaplıktaki/.test(n.textContent))).map(n=>n.outerHTML).join(''); ns.forEach(n=>n.remove()); hLnk.remove(); }
+    c.querySelectorAll('p.note').forEach(p=>{ if(/Varsayılan kitaplıktaki/.test(p.textContent)) p.remove(); });
+    const box=sdBox('Kaynak bilgisi','Değerlerin hangi makale, kitap veya üretici veri sayfasından geldiğini yazın; sayfa ve tablo numarasıyla. Makalede ve IS\'te kaynaksız değer kullanılmaz.',srcHTML,'lib:src')
+      +sdBox('Isıl özellikler ve lif dayanımı (isteğe bağlı)','Yalnız ısıl genleşme ve iletkenlik hesabında ve lif dayanımından tabaka dayanımı tahmininde kullanılır. Darbe hesabı için gerekmez.',advRow,'lib:adv')
+      +(lnkHTML?sdBox('Bu karttan üretilenler','Bu kartı girdi olarak kullanan kayıtlı malzemeler ve hesap kayıtları.',lnkHTML,'lib:lnk'):'');
+    const acts=c.querySelector('.acts'); if(acts) acts.insertAdjacentHTML('beforebegin',box); else c.insertAdjacentHTML('beforeend',box);
+    return w.innerHTML; }catch(e){ console.error(e); return h; } }; }
+
+// --- Kaydettiğim malzemeler: IS'e aktarım açıkça yazılır
+function sdToIS(){ try{ const g=parent&&parent!==window&&parent.document.getElementById('go'); if(g&&/Darbe/.test(g.textContent)){ g.click(); return; } }catch(e){} toast('Darbe (IS) bölümü bu pencerede açık değil; üst şeritteki "Darbeye geç" düğmesini kullanın.'); }
+{ const o=RENDER.mats; RENDER.mats=function(){ const r=o.apply(this,arguments); try{ const pg=$('page'); if(pg&&!pg.querySelector('.sdis')) { const fg=pg.querySelector('.sdguide'); if(fg) fg.remove(); const h=pg.querySelector('.card h3'); if(h&&h.firstChild&&/Sonuç malzemeleri/.test(h.firstChild.textContent)) h.firstChild.textContent='Kaydettiğim malzemeler '; pg.querySelectorAll('button').forEach(x=>{ if(/Malzeme kartı \(JSON\)/.test(x.textContent)) x.lastChild.textContent='Malzeme kartı dosyası'; }); } pg.insertAdjacentHTML('afterbegin',`<div class="sdguide sdis"><div style="flex:1;min-width:260px"><b>Bu sayfadaki malzemeler Darbe (IS) bölümüne otomatik aktarılır.</b> Bir malzemenin altında "IS için eksik alanlar" yazıyorsa o alanları doldurun; eksik alanı olan malzeme IS listesine alınmaz.</div><button class="btn" onclick="sdToIS()">Darbe (IS) bölümüne geç</button></div>`); }catch(e){ console.error(e); } return r; }; }
+
+// --- Katı malzeme: metal, seramik ve polimer için kumaş seçeneği olmayan basit yol
+const SOLID_KIND={metal:{t:'Metal',d:'Alüminyum, çelik, titanyum…',thr:'sy',thrT:'Akma dayanımı σy (MPa)',thrH:'Veri sayfasında "Yield strength". Johnson Cook kartı kullanıyorsanız A sabitini girin.'},
+ cer:{t:'Seramik veya cam',d:'Alümina, silisyum karbür, cam…',thr:'T',thrT:'Çekme dayanımı T (MPa)',thrH:'Veri sayfasında "Tensile strength". Eğilme (flexural) dayanımı değil, çekme dayanımı girilir.'},
+ poly:{t:'Polimer',d:'PA6, PC, PMMA…',thr:'sy',thrT:'Akma dayanımı σy (MPa)',thrH:'Veri sayfasında "Yield strength" veya "Tensile stress at yield".'}};
+RENDER.solid=function(){ const f=U('solidForm',{kind:'metal',name:'',rho:'',E:'',nu:'',thr:'',src:''}); const K=SOLID_KIND[f.kind]||SOLID_KIND.metal;
+  const fld=(k,t,h,ph)=>`<div class="fld w100"><label for="sd_${k}">${t}</label><input id="sd_${k}" ${k==='name'||k==='src'?'':'type="text" inputmode="decimal"'} value="${esc(f[k]||'')}" placeholder="${esc(ph||'')}" oninput="S.ui.solidForm['${k}']=this.value;save()"><span class="sdhelp">${esc(h)}</span></div>`;
+  const list=S.lib.filter(x=>x.cat==='solid'&&x.iso===true);
+  $('page').innerHTML=`${matFlowHTML(2)}<div class="grid g2"><div class="card"><h3>Katı malzeme ekle</h3>
+   <p class="note" style="margin-top:0">Tek parça plaka malzemesi için lif veya kumaş gerekmez. Dört değer ve kaynağı yeterlidir.</p>
+   <label style="font-weight:600;font-size:.85rem">1. Malzeme türü</label><span class="sdhelp" style="margin-bottom:6px">Tür, IS'in hasar eşiğini belirler: metal ve polimerde akma, seramikte kırılma.</span>
+   <div class="sdkind">${Object.entries(SOLID_KIND).map(([k,v])=>`<button class="${f.kind===k?'on':''}" onclick="S.ui.solidForm.kind='${k}';save();RENDER.solid()">${v.t}<small>${v.d}</small></button>`).join('')}</div>
+   <label style="font-weight:600;font-size:.85rem">2. Değerler</label>
+   <div class="row">${fld('name','Ad','Örneğin "Al 6061-T6".','')}${fld('rho','Yoğunluk ρ (g/cm³)','Veri sayfasında "Density". kg/m³ verildiyse 1000\'e bölün.','2.70')}
+    ${fld('E','Elastisite modülü E (GPa)','Veri sayfasında "Modulus of elasticity" veya "Young\'s modulus".','68.9')}${fld('nu','Poisson oranı ν','Veri sayfasında "Poisson\'s ratio". Çoğu malzemede 0.15 ile 0.45 arası.','0.33')}
+    ${fld('thr',K.thrT,K.thrH,'')}</div>
+   <label style="font-weight:600;font-size:.85rem">3. Kaynak</label>
+   <div class="row"><div class="fld w100"><textarea rows="3" placeholder="Yazar, yıl, başlık; tablo veya sayfa numarası. Üretici veri sayfasıysa bağlantı ve erişim tarihi." oninput="S.ui.solidForm.src=this.value;save()">${esc(f.src||'')}</textarea><span class="sdhelp">Zorunludur. Kaynaksız değer IS'e gönderilmez.</span></div></div>
+   <div id="sderr"></div><button class="btn" onclick="solidSave()">${BI.plus}Kaydet ve kütüphaneye ekle</button></div>
+   <div class="card"><h3>Eklediğiniz katı malzemeler <span class="tag g">${list.length}</span></h3>${list.length?list.map(x=>{ const n=isNeedsIso(x); return `<div class="ritem" onclick="S.ui.libSel='${x.id}';save();go('lib')" style="cursor:pointer"><b>${esc(x.name)}</b> ${n.ok?'<span class="chip ok">IS için hazır</span>':'<span class="chip bad">IS için eksik</span>'}<div>E ${libShort(x.E,' GPa')} · ν ${libShort(x.nu,'')} · ρ ${libShort(x.rho,' g/cm³')}${n.sy?` · σy ${n.sy} MPa`:''}${n.sT?` · T ${n.sT} MPa`:''}</div>${n.ok?'':`<div class="rbad">Eksik: ${esc(n.missing.map(t=>/^hasar eşiği/.test(t)?'hasar eşiği (σy veya T)':t).join(', '))}</div>`}</div>`; }).join(''):'<p class="note">Henüz katı malzeme yok.</p>'}
+   <div class="row" style="margin-top:10px"><button class="btn sec" onclick="sdToIS()">Darbe (IS) bölümüne geç</button></div></div></div>`; };
+function solidSave(){ const f=S.ui.solidForm, K=SOLID_KIND[f.kind]||SOLID_KIND.metal, err=[]; const num=s=>{ const t=String(s==null?'':s).trim().replace(',','.'); return /^[+]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(t)?Number(t):NaN; };
+  const rho=num(f.rho), E=num(f.E), nu=num(f.nu), thr=num(f.thr);
+  if(!String(f.name||'').trim()) err.push('Ad boş.'); if(!(rho>0)) err.push('Yoğunluk sıfırdan büyük bir sayı olmalı.'); if(!(E>0)) err.push('Elastisite modülü sıfırdan büyük bir sayı olmalı.');
+  if(!(nu>0&&nu<0.5)) err.push('Poisson oranı 0 ile 0.5 arasında olmalı.'); if(!(thr>0)) err.push(K.thrT+' sıfırdan büyük bir sayı olmalı.'); if(String(f.src||'').trim().length<5) err.push('Kaynak yazılmalı.');
+  if(err.length){ $('sderr').innerHTML=`<div class="errbox" style="margin-bottom:10px">${err.map(esc).join('<br>')}</div>`; return; }
+  const m={id:uid(),cat:'solid',name:f.name.trim(),iso:true,E,nu,rho,alpha:null,k:null,prov:{status:'lit',note:f.src.trim()},solidKind:f.kind};
+  m.dyn=dynEmpty(); if(K.thr==='sy') m.dyn.isd.v.isSy=thr; else m.dyn.isd.v.isT=thr; m.dyn.isd.prov={status:'lit',source:f.src.trim()};
+  S.lib.push(m); S.ui.solidForm={kind:f.kind,name:'',rho:'',E:'',nu:'',thr:'',src:''}; save(); buildNav(); RENDER.solid(); toast(`"${m.name}" kütüphaneye eklendi; Darbe (IS) bölümünde listelenir`); }
+
+// --- RVE görünümü: lif yüzeyi düzgün gölgelenir (düz yüzlü kırık görüntü giderildi)
+function extrudePrismXSmooth(P,L,cy,cz,r){ const pos=[],nor=[],n=P.length; const onC=q=>Math.abs(Math.hypot(q[0]-cy,q[1]-cz)-r)<=r*2e-3;
+  const v=(x,q,nn)=>{ pos.push(x,q[0],q[1]); nor.push(...nn); };
+  for(let k=0;k<n;k++){ const a=P[k], b=P[(k+1)%n]; const mid=[(a[0]+b[0])/2,(a[1]+b[1])/2]; let na,nb;
+    if(onC(a)&&onC(b)&&Math.hypot(mid[0]-cy,mid[1]-cz)>r*0.995){ na=[0,(a[0]-cy)/r,(a[1]-cz)/r]; nb=[0,(b[0]-cy)/r,(b[1]-cz)/r]; }
+    else { let ny=b[1]-a[1], nz=-(b[0]-a[0]); const l=Math.hypot(ny,nz)||1; ny/=l; nz/=l; if(ny*(mid[0]-cy)+nz*(mid[1]-cz)<0){ ny=-ny; nz=-nz; } na=nb=[0,ny,nz]; }
+    v(0,a,na); v(0,b,nb); v(L,b,nb); v(0,a,na); v(L,b,nb); v(L,a,na); }
+  for(let k=1;k<n-1;k++){ v(0,P[0],[-1,0,0]); v(0,P[k+1],[-1,0,0]); v(0,P[k],[-1,0,0]); v(L,P[0],[1,0,0]); v(L,P[k],[1,0,0]); v(L,P[k+1],[1,0,0]); }
+  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3)); return g; }
+ud3D=function(){ const p=S.ui.ud; const g=rveGeometry(p.pack,p.Vf,p.nfib,p.seed); if(g.error){ $('ud3d').innerHTML='<p class="note" style="padding:14px">'+g.error+'</p>'; return; }
+  const L=Math.max(g.Lx,g.Ly)*1.2; const F=[]; for(const c of g.cs) for(const ox of [-1,0,1]) for(const oy of [-1,0,1]){ const cy=c[0]+ox*g.Lx, cz=c[1]+oy*g.Ly; if(cy+g.r<=0||cy-g.r>=g.Lx||cz+g.r<=0||cz-g.r>=g.Ly) continue; const P=clipCircleRect(cy,cz,g.r,g.Lx,g.Ly,256); if(P.length>=3&&polyArea(P)>1e-12){ const key=Math.round(cy/g.r*1e4)+'_'+Math.round(cz/g.r*1e4); if(!F.some(f=>f[3]===key)) F.push([P,cy,cz,key]); } }
+  const Ageo=F.reduce((s,f)=>s+polyArea(f[0]),0)/(g.Lx*g.Ly);
+  view3D('ud3d',grp=>{ v3box(grp,0,0,0,L,g.Lx,g.Ly); const mat=v3mat(0x2aa198,{roughness:0.45});
+    for(const [P,cy,cz] of F) grp.add(new THREE.Mesh(extrudePrismXSmooth(P,L,cy,cz,g.r),mat)); },
+    {bounds:[0,0,0,L,g.Lx,g.Ly],label:`${({square:'Kare',hex:'Hekzagonal',diamond:'Elmas',random:'Rastgele'})[p.pack]} dizilim, Vf ${p.Vf.toFixed(2)}`,unit:'µm',unitPerScene:(p.df||7)/(2*g.r),geomVf:Ageo}); };
 
 // ============ Başlat ============
 function migrate(src){ if(!S.ui) S.ui={}; if(!S.ver||S.ver<2){ if(S.ui.wov&&S.ui.wov.shape==='ellipse') S.ui.wov.shape='sine'; S.ver=2; }
