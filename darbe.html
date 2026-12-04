@@ -150,7 +150,7 @@ button.danger{border-color:var(--red);color:var(--red)}
 <header class="top">
   <div>
     <h1>Impact Simulator (IS)</h1>
-    <p>Ağırlık düşürme kulesinde sanal test. Malzemeler MC'den gelir. Kaynaklı elastik temas ve plaka modeli, malzeme türüne göre hasar eşiği ve numune sıcaklığı etkisi; eşik üstü hasar ve perforasyon yalnız kaynaklı kalibrasyon parametreleriyle hesaplanır. <span id="appVer" class="ver"></span></p>
+    <p>Ağırlık düşürme kulesinde sanal test. Malzemeler MC'den gelir. Kaynaklı elastik temas ve plaka modeli ile malzeme türüne göre hasar eşiği; eşik üstü hasar ve perforasyon yalnız kaynaklı kalibrasyon parametreleriyle hesaplanır. <span id="appVer" class="ver"></span></p>
   </div>
   <div class="machineSel">
     <label for="machine">Test cihazı</label>
@@ -677,7 +677,7 @@ const FIXTURES = [
    PA6 akma dayanımı 60 MPa (Shen ve diğ. 2021, Tablo 1; LS-DYNA kartıyla aynı); çalışma malzemeleri yeniden kalibre edildi. */
 /* 2.10.0 (3 Aralık 2026): numune sıcaklığı çıkarıldı (sıcaklık girişi, çarpanlar, sıcaklık taraması); çözücü 2.8.0.
    23 °C'deki 36 çalışma vakasında sonuçlar 2.9.0 ile aynıdır. */
-const APP_VERSION = "2.16.1";
+const APP_VERSION = "2.16.2";
 
 /* Genel temel malzemeler. Değerler kaynaksız örnek değerlerdir: varsayım etiketi taşır,
    doğrulanmış literatür değeri değildir. Model kalibrasyon parametreleri boştur (null). */

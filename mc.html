@@ -1909,8 +1909,9 @@ function U(k,def){ if(S.ui[k]===undefined) S.ui[k]=def; return S.ui[k]; }
 function setU(k,v){ S.ui[k]=v; save(); }
 
 // ============ VAKA KAYDI ALTYAPISI ============
-const APP_VERSION='4.8.1', APP_BUILD='2026-12-03';
+const APP_VERSION='4.8.2', APP_BUILD='2026-12-04';
 const CHANGELOG=[
+ {v:'4.8.2',d:'2026-12-04',items:['Darbe (IS) bölümüne geçiş düğmeleri İngilizce arayüzde de çalışır','İngilizce arayüzde laminat sonuç ve kaynak yazıları çevrildi']},
  {v:'4.8.1',d:'2026-12-03',items:['Katman menüsü ekrana sığar (Örnekler katlanır); menünün sonuna gelince tekerlek sayfayı kaydırır','Katman dizisinde Baştan başla (sıfırla) düğmesi, geri alınabilir','Sol menüde Katman dizisi alt listesi açılır kapanır (başlangıçta kapalı)','Kaynaklı hazır tabakalar Hazır malzemeler sayfasına taşındı']},
  {v:'4.8.0',d:'2026-12-03',items:['IS e gidecek bölge seçilir; kat sayısı ve kat kalınlığı karta yazılır','Kumaşta tek lifli modda iki lifli düzenler gizlenir; kesit hatası kesit kutusunun yanında, sinüs kesite dönme düğmesiyle','Eski katman malzemesi adları gerçek kalınlıkla düzeltildi; kesit yazıları kesilmez','Başlangıç plakası 100 × 100 mm','Kaynaklı hazır kartlar salt okunur','Açılış yazıları sadeleşti; referans yok satırı gri','İngilizce çeviriye yeni ekranlar eklendi']},
  {v:'4.7.0',d:'2026-12-03',items:['3B görünüm sayfa kaydırmasını yutmaz: yakınlaştırma Ctrl + tekerlek ya da görünüme tıkladıktan sonra','Katman ağacında ekran değişince içerik başı görünür','Son açılan sayfa hatırlanır; ilk açılış Hazır malzemeler','Katman malzemesi adı kalınlıkla güncellenir','Eski adlar (Sonuç malzemesi) düzeltildi','Tek tabakada kaynaklı hazır tabakalar listelenir','IS e laminatla kat sayısı ve kat kalınlığı da gider']},
@@ -5228,7 +5229,7 @@ function sdBox(t,d,inner,key){ const o=(S.ui.sdOpen||{})[key]; return `<details 
     return w.innerHTML; }catch(e){ console.error(e); return h; } }; }
 
 // --- Kaydettiğim malzemeler: IS'e aktarım açıkça yazılır
-function sdToIS(){ try{ const g=parent&&parent!==window&&parent.document.getElementById('go'); if(g&&/Darbe/.test(g.textContent)){ g.click(); return; } }catch(e){} toast('Darbe (IS) bölümü bu pencerede açık değil; üst şeritteki "Darbeye geç" düğmesini kullanın.'); }
+function sdToIS(){ try{ const pd=parent&&parent!==window&&parent.document; const st=pd&&pd.getElementById('sDI'); if(st){ st.click(); return; } const g=pd&&pd.getElementById('go'); if(g&&/Darbe|impact/i.test(g.textContent)){ g.click(); return; } }catch(e){} toast('Darbe (IS) bölümü bu pencerede açık değil; üst şeritteki "Darbeye geç" düğmesini kullanın.'); }
 { const o=RENDER.mats; RENDER.mats=function(){ const r=o.apply(this,arguments); try{ const pg=$('page'); if(pg&&!pg.querySelector('.sdis')) { const fg=pg.querySelector('.sdguide'); if(fg) fg.remove(); const h=pg.querySelector('.card h3'); if(h&&h.firstChild&&/Sonuç malzemeleri/.test(h.firstChild.textContent)) h.firstChild.textContent='Kaydettiğim malzemeler '; pg.querySelectorAll('button').forEach(x=>{ if(/Malzeme kartı \(JSON\)/.test(x.textContent)) x.lastChild.textContent='Malzeme kartı dosyası'; }); } pg.insertAdjacentHTML('afterbegin',`<div class="sdguide sdis"><div style="flex:1;min-width:260px"><b>Bu sayfadaki malzemeler Darbe (IS) bölümüne otomatik aktarılır.</b> Bir malzemenin altında "IS için eksik alanlar" yazıyorsa o alanları doldurun; eksik alanı olan malzeme IS listesine alınmaz.</div><button class="btn" onclick="sdToIS()">Darbe (IS) bölümüne geç</button></div>`); }catch(e){ console.error(e); } return r; }; }
 
 // --- Katı malzeme: metal, seramik ve polimer için kumaş seçeneği olmayan basit yol
