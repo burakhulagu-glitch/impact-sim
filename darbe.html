@@ -677,7 +677,7 @@ const FIXTURES = [
    PA6 akma dayanımı 60 MPa (Shen ve diğ. 2021, Tablo 1; LS-DYNA kartıyla aynı); çalışma malzemeleri yeniden kalibre edildi. */
 /* 2.10.0 (3 Aralık 2026): numune sıcaklığı çıkarıldı (sıcaklık girişi, çarpanlar, sıcaklık taraması); çözücü 2.8.0.
    23 °C'deki 36 çalışma vakasında sonuçlar 2.9.0 ile aynıdır. */
-const APP_VERSION = "2.16.2";
+const APP_VERSION = "2.16.3";
 
 /* Genel temel malzemeler. Değerler kaynaksız örnek değerlerdir: varsayım etiketi taşır,
    doğrulanmış literatür değeri değildir. Model kalibrasyon parametreleri boştur (null). */
@@ -751,7 +751,8 @@ const RUN_COLORS = ["--blue", "--red", "--green", "--violet", "--orange", "--tea
 const $ = (id) => document.getElementById(id);
 const num = (id) => parseFloat($(id).value);
 /* sayı biçimi arayüz diline bağlıdır: Türkçede virgül, İngilizcede nokta */
-const LOC = () => (window.B3D_I18N && window.B3D_I18N.get() === "en") ? "en-US" : "tr-TR";
+/* 2.16.3: dil, i18n.js yüklenmeden önceki ilk çizimde de localStorage dan okunur; İngilizcede ondalık ayırıcı nokta olur. */
+const LOC = () => { let l = null; try { l = window.B3D_I18N ? window.B3D_I18N.get() : localStorage.getItem("b3d.lang"); } catch (e) {} return l === "en" ? "en-US" : "tr-TR"; };
 /* 2.7.1: ekrana yazilan sayilarda gercek eksi isareti (U+2212) kullanilir; disa aktarilan dosyalar degismez */
 const eksi = (s) => String(s).replace(/-/g, "−");
 const fmt = (v, d = 2) => (v == null || !isFinite(v)) ? "yok" : eksi(v.toLocaleString(LOC(), { minimumFractionDigits: d, maximumFractionDigits: d }));
