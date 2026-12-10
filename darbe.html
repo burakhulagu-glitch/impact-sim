@@ -677,7 +677,7 @@ const FIXTURES = [
    PA6 akma dayanımı 60 MPa (Shen ve diğ. 2021, Tablo 1; LS-DYNA kartıyla aynı); çalışma malzemeleri yeniden kalibre edildi. */
 /* 2.10.0 (3 Aralık 2026): numune sıcaklığı çıkarıldı (sıcaklık girişi, çarpanlar, sıcaklık taraması); çözücü 2.8.0.
    23 °C'deki 36 çalışma vakasında sonuçlar 2.9.0 ile aynıdır. */
-const APP_VERSION = "2.17.0";
+const APP_VERSION = "2.18.0";
 
 /* Genel temel malzemeler. Değerler kaynaksız örnek değerlerdir: varsayım etiketi taşır,
    doğrulanmış literatür değeri değildir. Model kalibrasyon parametreleri boştur (null). */
@@ -737,6 +737,24 @@ const STUDY_CAL = {
   st_sic: { src: "LS-DYNA kalibrasyonu (3 mm plaka, 10 ve 40 J; 20 J doğrulama)", v: { tauP: 26.4459, dmax: 0.448957, pDmg: 5.0, a0Base: 0.0, a0Slope: 0.0, beta: 0.05, kDecay: 0.0786742, fres: 0.0, kUnload: 1.22348 } },
 };
 /*STUDY_CAL_BITIS*/
+/* 2.18.0: bu çalışmanın altı kompozit laminatı MC'den gelir; kimlikleri tarayıcıya bağlı olduğundan eşleşme
+   kart sabitleriyle (E, Ez, ν, ρ, GIIc; bağıl fark ≤ %0,5) yapılır. Değerler LS-DYNA 10 ve 40 J kalibrasyonudur, 20 J doğrulamadır. */
+const STUDY_CAL_COMP = [
+  { ad: "AS4", c: { E: 78.955, Ez: 10.3, nu: 0.03536, rho: 1600, GIIc: 880 }, v: { tauP: 51.1887, dmax: 0.898642, pDmg: 0.2, a0Base: 0.9, a0Slope: 0.0999, beta: 4.7553, kDecay: 0.05, fres: 0.14254, kUnload: 0.1 } },
+  { ad: "EGL", c: { E: 25.885, Ez: 10.4, nu: 0.11331, rho: 1970, GIIc: 2110 }, v: { tauP: 28.2353, dmax: 0.46418, pDmg: 0.206393, a0Base: 0.0, a0Slope: 0.999, beta: 5.0, kDecay: 0.05, fres: 0.807839, kUnload: 1.71338 } },
+  { ad: "KEV", c: { E: 43.01, Ez: 5.5, nu: 0.04374, rho: 1380, GIIc: 1358 }, v: { tauP: 28.9373, dmax: 0.0, pDmg: 5.0, a0Base: 0.0, a0Slope: 0.999, beta: 5.0, kDecay: 0.05, fres: 0.677866, kUnload: 0.686187 } },
+  { ad: "CG", c: { E: 52.426, Ez: 10.3498, nu: 0.1105, rho: 1785, GIIc: 880 }, v: { tauP: 43.7669, dmax: 0.796904, pDmg: 0.2, a0Base: 0.0528911, a0Slope: 0.946162, beta: 0.05, kDecay: 1.31144, fres: 0.0, kUnload: 1.05639 } },
+  { ad: "CA", c: { E: 60.977, Ez: 7.1709, nu: 0.05143, rho: 1490, GIIc: 880 }, v: { tauP: 46.81, dmax: 0.905857, pDmg: 0.2, a0Base: 0.9, a0Slope: 0.0836788, beta: 1.82921, kDecay: 0.05, fres: 0.151381, kUnload: 0.124938 } },
+  { ad: "GA", c: { E: 34.3999, Ez: 7.19497, nu: 0.0532167, rho: 1675, GIIc: 1358 }, v: { tauP: 36.3328, dmax: 0.929583, pDmg: 0.2, a0Base: 0.598544, a0Slope: 0.401054, beta: 2.6928, kDecay: 0.05, fres: 0.134019, kUnload: 0.1 } },
+];
+function studyCalComp(cn) {
+  const yakin = (a, b) => typeof a === "number" && typeof b === "number" && Math.abs(a - b) <= 0.005 * Math.max(Math.abs(b), 1e-9);
+  const s = STUDY_CAL_COMP.find(x => ["E", "Ez", "nu", "rho", "GIIc"].every(p => yakin(cn[p], x.c[p])));
+  if (!s) return emptyCal();
+  const c = emptyCal(), src = "LS-DYNA kalibrasyonu (3 mm laminat " + s.ad + ", 10 ve 40 J; 20 J doğrulama)";
+  Object.keys(c).forEach(p => { if (s.v[p] !== undefined) c[p] = { value: s.v[p], source: src }; });
+  return c;
+}
 function studyCal(k) {
   const c = emptyCal(), s = STUDY_CAL[k];
   if (s) Object.keys(c).forEach(p => { if (s.v[p] !== undefined) c[p] = { value: s.v[p], source: s.src }; });
@@ -1705,6 +1723,7 @@ function mcSync() {
       const gsrc = model === "comp" && m.GIIc_src ? ` GIIc kaynağı: ${m.GIIc_src}` : "";
       MATS[k] = { tLam: m.t_mm > 0 ? m.t_mm : null, nPly: m.n_ply || null, tPly: m.t_ply || null, id: k, name: (m.name || id) + " (MC)", origin: m.GIIc_proxy ? "MC kartı, GIIc yaklaşık" : "MC kartı", source: (m.srcNote ? m.srcNote + "." : "MC kartı " + id + ".") + gsrc, proxy: model === "comp" && !!m.GIIc_proxy, proxyOn: m.GIIc_on || "", model, group: "mc",
         constants: { E: m.E_GPa, Ez: model === "comp" ? m.Ez_GPa : null, nu: m.nu, GIIc: model === "comp" ? m.GIIc : null, sy: model === "metal" ? m.sy_MPa : null, sT: model === "cer" ? m.sT_MPa : null, rho: m.rho_kg_m3 }, calibration: emptyCal() };
+      if (model === "comp") MATS[k].calibration = studyCalComp(MATS[k].constants);
       added++;
     }
   });
