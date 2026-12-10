@@ -677,7 +677,7 @@ const FIXTURES = [
    PA6 akma dayanımı 60 MPa (Shen ve diğ. 2021, Tablo 1; LS-DYNA kartıyla aynı); çalışma malzemeleri yeniden kalibre edildi. */
 /* 2.10.0 (3 Aralık 2026): numune sıcaklığı çıkarıldı (sıcaklık girişi, çarpanlar, sıcaklık taraması); çözücü 2.8.0.
    23 °C'deki 36 çalışma vakasında sonuçlar 2.9.0 ile aynıdır. */
-const APP_VERSION = "2.16.4";
+const APP_VERSION = "2.17.0";
 
 /* Genel temel malzemeler. Değerler kaynaksız örnek değerlerdir: varsayım etiketi taşır,
    doğrulanmış literatür değeri değildir. Model kalibrasyon parametreleri boştur (null). */
@@ -726,9 +726,16 @@ const CONST_DEFS = {
 /* 2.3.0: çalışma malzemelerinin hasar sonrası ve perforasyon kalibrasyonu (2_TRDizin_Makalesi_MC_IS/04_Egriler/is_kalibrasyon.py, araclar/kalibrasyon_gom.py).
    Kalibrasyon kümesi yalnız 23 °C, 10 ve 40 J LS-DYNA çözümleridir; 20 J ve −50 / 70 °C vakaları doğrulama için ayrı tutulur. */
 /*STUDY_CAL_BASLA*/
-/* 2.11.0: eski LS-DYNA kalibrasyonları eski malzeme değerlerine uydurulmuştu; yeni kaynaklı değerlerle geçerli değildir.
-   Kalibrasyon, yeni LS-DYNA çözümlerinden sonra buraya yazılacaktır. O zamana kadar hesap hasar eşiğinde durur. */
-const STUDY_CAL = {};
+/* 2.17.0: Fd üstü modül parametreleri yeni LS-DYNA çözümlerine (10 ve 40 J) Nelder Mead ile uyduruldu;
+   20 J vakaları doğrulama için ayrı tutuldu. Bunlar malzeme sabiti değil, model kalibrasyonudur. */
+const STUDY_CAL = {
+  st_pa6: { src: "LS-DYNA kalibrasyonu (3 mm plaka, 10 ve 40 J; 20 J doğrulama)", v: { tauP: 902.202, dmax: 0.0, pDmg: 0.520199, a0Base: 0.332145, a0Slope: 0.460928, beta: 2.90426, kDecay: 0.188767, fres: 0.440998, kUnload: 0.205518 } },
+  st_al: { src: "LS-DYNA kalibrasyonu (3 mm plaka, 10 ve 40 J; 20 J doğrulama)", v: { tauP: 72.5842, dmax: 0.652874, pDmg: 0.237818, a0Base: 0.9, a0Slope: 0.0999, beta: 1.13297, kDecay: 10.0, fres: 0.455082, kUnload: 4.36957 } },
+  st_ti: { src: "LS-DYNA kalibrasyonu (3 mm plaka, 10 ve 40 J; 20 J doğrulama)", v: { tauP: 127.88, dmax: 0.289034, pDmg: 1.15143, a0Base: 0.596585, a0Slope: 0.403012, beta: 4.293, kDecay: 0.05, fres: 0.0, kUnload: 0.246082 } },
+  st_sio2: { src: "LS-DYNA kalibrasyonu (3 mm plaka, 10 ve 40 J; 20 J doğrulama)", v: { tauP: 9.9414, dmax: 0.0, pDmg: 5.0, a0Base: 0.674299, a0Slope: 0.325376, beta: 0.05, kDecay: 0.27819, fres: 0.0199453, kUnload: 1.27044 } },
+  st_al2o3: { src: "LS-DYNA kalibrasyonu (3 mm plaka, 10 ve 40 J; 20 J doğrulama)", v: { tauP: 17.7931, dmax: 0.458869, pDmg: 5.0, a0Base: 0.164872, a0Slope: 0.24675, beta: 0.05, kDecay: 0.05, fres: 0.0, kUnload: 15.6434 } },
+  st_sic: { src: "LS-DYNA kalibrasyonu (3 mm plaka, 10 ve 40 J; 20 J doğrulama)", v: { tauP: 26.4459, dmax: 0.448957, pDmg: 5.0, a0Base: 0.0, a0Slope: 0.0, beta: 0.05, kDecay: 0.0786742, fres: 0.0, kUnload: 1.22348 } },
+};
 /*STUDY_CAL_BITIS*/
 function studyCal(k) {
   const c = emptyCal(), s = STUDY_CAL[k];
