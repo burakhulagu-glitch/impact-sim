@@ -1,6 +1,13 @@
 /* Impact Simulator (IS) ve MC + Darbe kabuğu için İngilizce sözlük (i18n.js'ten önce yüklenir).
    B3D_I18N_EXTRA: tam metin kalıpları (sayılar "#"). B3D_I18N_FRAG: tam eşleşme yoksa uygulanan parçalar (uzundan kısaya). */
 window.B3D_I18N_EXTRA = {
+  /* ===== IS 2.18.1 ===== */
+  "Ağırlık düşürme kulesinde sanal test. Malzemeler MC'den gelir. Kaynaklı elastik temas ve plaka modeli ile malzeme türüne göre hasar eşiği; eşik üstü hasar ve perforasyon yalnız kaynaklı kalibrasyon parametreleriyle hesaplanır.":
+    "Virtual test on a drop weight tower. Materials come from MC. Sourced elastic contact and plate model with a damage threshold for each material type; damage and perforation above the threshold are computed only with sourced calibration parameters.",
+  "MC'de kaydettiğiniz # malzeme listede \"MC'de kaydettiğiniz malzemeler\" başlığı altında.": "The # materials you saved in MC are listed under \"Materials you saved in MC\".",
+  "Model izotrop eşdeğer plaka kullanır: ortotropi, katman açısı ve istif sırası hesaba girmez.": "The model uses an equivalent isotropic plate: orthotropy, ply angle and stacking order are not taken into account.",
+  "etkin": "active",
+  "Kendi malzemeniz (değerleri ve kaynağı siz girin)": "Your own material (enter the values and their source)",
   /* ===== IS 2.15.1 ===== */
   "Numunenin kısa kenarı # mm; ASTM D# (madde #) kelepçe deliği çapından en az # mm büyük, yani en az # mm önerir. Kelepçe numuneyi yeterince tutmayabilir.":
     "The short side of the specimen is # mm; ASTM D# (section #) recommends at least # mm more than the clamp hole diameter, that is at least # mm. The clamp may not grip the specimen adequately.",
@@ -211,6 +218,9 @@ window.B3D_I18N_EXTRA = {
   "τp × (# + C ln(v#/vref)). Johnson Cook biçiminden uyarlanmış, şekil değiştirme hızı yerine darbe hızı kullanır.": "τp × (# + C ln(v#/vref)). Adapted from the Johnson-Cook form, using impact velocity instead of strain rate."
 };
 window.B3D_I18N_FRAG = [
+  ["MC'deki katman açıları ve istif sırası burada hesaba girmez; IS bu kartı izotrop eşdeğer plaka olarak çözer.","Ply angles and stacking order from MC are not used here; IS solves this card as an equivalent isotropic plate."],
+  ["Malzeme kaynağı: ","Material source: "], [" GIIc kaynağı: "," GIIc source: "], ["GIIc kaynağı:","GIIc source:"],
+  ["Yarı küresel uç","hemispherical tup"], ["Düz uç","flat tup"], ["Konik uç","conical tup"], ["açıklık Ø","opening Ø"], [" · numune "," · specimen "], [" numune "," specimen "],
   ["malzemeyi bu enerjide karşılaştır","materials compared at this energy"], ["Bu numunede hasar eşiği yaklaşık","Damage threshold of this specimen is about"], ["arasında tara","sweep in this range"], ["Bu kartın kalınlığı","Thickness of this card"], ["numune kalınlığı","specimen thickness"], ["Numune açıklığı örtmüyor ya da kenarda kelepçenin tutacağı pay kalmıyor; bu deney kurulamaz.","The specimen does not cover the opening or leaves no edge for the clamp; this test cannot be set up."],
   ["Literatür sıcaklık çarpanları", "Literature temperature factors are defined from"], [" ile ", " to "], ["°C arasında; bu sıcaklık aralık dışında.", "°C; this temperature is outside that range."],
   ["Literatür çarpanları −50 / 23 / 70 °C (sicaklik_literatur.md); çoğu eğilime dayalı tahmin, doğrulanmadı", "Literature factors at −50 / 23 / 70 °C (sicaklik_literatur.md); mostly trend-based estimates, not verified"],

@@ -677,7 +677,7 @@ const FIXTURES = [
    PA6 akma dayanımı 60 MPa (Shen ve diğ. 2021, Tablo 1; LS-DYNA kartıyla aynı); çalışma malzemeleri yeniden kalibre edildi. */
 /* 2.10.0 (3 Aralık 2026): numune sıcaklığı çıkarıldı (sıcaklık girişi, çarpanlar, sıcaklık taraması); çözücü 2.8.0.
    23 °C'deki 36 çalışma vakasında sonuçlar 2.9.0 ile aynıdır. */
-const APP_VERSION = "2.18.0";
+const APP_VERSION = "2.18.1";
 
 /* Genel temel malzemeler. Değerler kaynaksız örnek değerlerdir: varsayım etiketi taşır,
    doğrulanmış literatür değeri değildir. Model kalibrasyon parametreleri boştur (null). */
@@ -726,26 +726,27 @@ const CONST_DEFS = {
 /* 2.3.0: çalışma malzemelerinin hasar sonrası ve perforasyon kalibrasyonu (2_TRDizin_Makalesi_MC_IS/04_Egriler/is_kalibrasyon.py, araclar/kalibrasyon_gom.py).
    Kalibrasyon kümesi yalnız 23 °C, 10 ve 40 J LS-DYNA çözümleridir; 20 J ve −50 / 70 °C vakaları doğrulama için ayrı tutulur. */
 /*STUDY_CAL_BASLA*/
+/* 2.18.1: parametreler LS-DYNA modeliyle aynı koşulda (yer çekimi kapalı, aynı vurucu kütlesi ve hızı) tam duyarlıkla yazıldı; İngilizce arayüz tamamlandı. */
 /* 2.17.0: Fd üstü modül parametreleri yeni LS-DYNA çözümlerine (10 ve 40 J) Nelder Mead ile uyduruldu;
    20 J vakaları doğrulama için ayrı tutuldu. Bunlar malzeme sabiti değil, model kalibrasyonudur. */
 const STUDY_CAL = {
-  st_pa6: { src: "LS-DYNA kalibrasyonu (3 mm plaka, 10 ve 40 J; 20 J doğrulama)", v: { tauP: 902.202, dmax: 0.0, pDmg: 0.520199, a0Base: 0.332145, a0Slope: 0.460928, beta: 2.90426, kDecay: 0.188767, fres: 0.440998, kUnload: 0.205518 } },
-  st_al: { src: "LS-DYNA kalibrasyonu (3 mm plaka, 10 ve 40 J; 20 J doğrulama)", v: { tauP: 72.5842, dmax: 0.652874, pDmg: 0.237818, a0Base: 0.9, a0Slope: 0.0999, beta: 1.13297, kDecay: 10.0, fres: 0.455082, kUnload: 4.36957 } },
-  st_ti: { src: "LS-DYNA kalibrasyonu (3 mm plaka, 10 ve 40 J; 20 J doğrulama)", v: { tauP: 127.88, dmax: 0.289034, pDmg: 1.15143, a0Base: 0.596585, a0Slope: 0.403012, beta: 4.293, kDecay: 0.05, fres: 0.0, kUnload: 0.246082 } },
-  st_sio2: { src: "LS-DYNA kalibrasyonu (3 mm plaka, 10 ve 40 J; 20 J doğrulama)", v: { tauP: 9.9414, dmax: 0.0, pDmg: 5.0, a0Base: 0.674299, a0Slope: 0.325376, beta: 0.05, kDecay: 0.27819, fres: 0.0199453, kUnload: 1.27044 } },
-  st_al2o3: { src: "LS-DYNA kalibrasyonu (3 mm plaka, 10 ve 40 J; 20 J doğrulama)", v: { tauP: 17.7931, dmax: 0.458869, pDmg: 5.0, a0Base: 0.164872, a0Slope: 0.24675, beta: 0.05, kDecay: 0.05, fres: 0.0, kUnload: 15.6434 } },
-  st_sic: { src: "LS-DYNA kalibrasyonu (3 mm plaka, 10 ve 40 J; 20 J doğrulama)", v: { tauP: 26.4459, dmax: 0.448957, pDmg: 5.0, a0Base: 0.0, a0Slope: 0.0, beta: 0.05, kDecay: 0.0786742, fres: 0.0, kUnload: 1.22348 } },
+  st_pa6: { src: "LS-DYNA kalibrasyonu (3 mm plaka, 10 ve 40 J; 20 J doğrulama)", v: { tauP: 53.06041517771783, dmax: 0.0, pDmg: 2.7095892645219033, a0Base: 0.9, a0Slope: 0.09989999999999997, beta: 1.515923742977569, kDecay: 10.0, fres: 1.0, kUnload: 0.1 } },
+  st_al: { src: "LS-DYNA kalibrasyonu (3 mm plaka, 10 ve 40 J; 20 J doğrulama)", v: { tauP: 72.4951567604586, dmax: 0.6562249304795809, pDmg: 0.2337113878729316, a0Base: 0.6214845276777252, a0Slope: 0.0, beta: 0.1353172421701778, kDecay: 10.0, fres: 1.0, kUnload: 5.049951269794872 } },
+  st_ti: { src: "LS-DYNA kalibrasyonu (3 mm plaka, 10 ve 40 J; 20 J doğrulama)", v: { tauP: 126.58445860561089, dmax: 0.29244661897269525, pDmg: 1.1453960312090776, a0Base: 0.5000735368478274, a0Slope: 0.35707056084659283, beta: 3.6261900737825843, kDecay: 0.05, fres: 0.0, kUnload: 0.1 } },
+  st_sio2: { src: "LS-DYNA kalibrasyonu (3 mm plaka, 10 ve 40 J; 20 J doğrulama)", v: { tauP: 9.869009308045849, dmax: 0.0, pDmg: 5.0, a0Base: 0.14487053903586145, a0Slope: 0.8542743315031744, beta: 0.05, kDecay: 0.2994525916013183, fres: 0.0, kUnload: 1.885785431863166 } },
+  st_al2o3: { src: "LS-DYNA kalibrasyonu (3 mm plaka, 10 ve 40 J; 20 J doğrulama)", v: { tauP: 17.70804452914534, dmax: 0.4580624795023908, pDmg: 2.6412186528165105, a0Base: 0.5476559458290345, a0Slope: 0.30645046940206855, beta: 0.13902927912085977, kDecay: 0.07264056702675308, fres: 0.0, kUnload: 1.9056391059570559 } },
+  st_sic: { src: "LS-DYNA kalibrasyonu (3 mm plaka, 10 ve 40 J; 20 J doğrulama)", v: { tauP: 26.5017321163931, dmax: 0.43061129667976666, pDmg: 5.0, a0Base: 0.0, a0Slope: 0.0, beta: 0.05, kDecay: 0.08369053731838147, fres: 0.0, kUnload: 20.0 } },
 };
 /*STUDY_CAL_BITIS*/
 /* 2.18.0: bu çalışmanın altı kompozit laminatı MC'den gelir; kimlikleri tarayıcıya bağlı olduğundan eşleşme
    kart sabitleriyle (E, Ez, ν, ρ, GIIc; bağıl fark ≤ %0,5) yapılır. Değerler LS-DYNA 10 ve 40 J kalibrasyonudur, 20 J doğrulamadır. */
 const STUDY_CAL_COMP = [
-  { ad: "AS4", c: { E: 78.955, Ez: 10.3, nu: 0.03536, rho: 1600, GIIc: 880 }, v: { tauP: 51.1887, dmax: 0.898642, pDmg: 0.2, a0Base: 0.9, a0Slope: 0.0999, beta: 4.7553, kDecay: 0.05, fres: 0.14254, kUnload: 0.1 } },
-  { ad: "EGL", c: { E: 25.885, Ez: 10.4, nu: 0.11331, rho: 1970, GIIc: 2110 }, v: { tauP: 28.2353, dmax: 0.46418, pDmg: 0.206393, a0Base: 0.0, a0Slope: 0.999, beta: 5.0, kDecay: 0.05, fres: 0.807839, kUnload: 1.71338 } },
-  { ad: "KEV", c: { E: 43.01, Ez: 5.5, nu: 0.04374, rho: 1380, GIIc: 1358 }, v: { tauP: 28.9373, dmax: 0.0, pDmg: 5.0, a0Base: 0.0, a0Slope: 0.999, beta: 5.0, kDecay: 0.05, fres: 0.677866, kUnload: 0.686187 } },
-  { ad: "CG", c: { E: 52.426, Ez: 10.3498, nu: 0.1105, rho: 1785, GIIc: 880 }, v: { tauP: 43.7669, dmax: 0.796904, pDmg: 0.2, a0Base: 0.0528911, a0Slope: 0.946162, beta: 0.05, kDecay: 1.31144, fres: 0.0, kUnload: 1.05639 } },
-  { ad: "CA", c: { E: 60.977, Ez: 7.1709, nu: 0.05143, rho: 1490, GIIc: 880 }, v: { tauP: 46.81, dmax: 0.905857, pDmg: 0.2, a0Base: 0.9, a0Slope: 0.0836788, beta: 1.82921, kDecay: 0.05, fres: 0.151381, kUnload: 0.124938 } },
-  { ad: "GA", c: { E: 34.3999, Ez: 7.19497, nu: 0.0532167, rho: 1675, GIIc: 1358 }, v: { tauP: 36.3328, dmax: 0.929583, pDmg: 0.2, a0Base: 0.598544, a0Slope: 0.401054, beta: 2.6928, kDecay: 0.05, fres: 0.134019, kUnload: 0.1 } },
+  { ad: "AS4", c: { E: 78.955, Ez: 10.3, nu: 0.03536, rho: 1600, GIIc: 880 }, v: { tauP: 51.42440595884103, dmax: 0.8921713955345357, pDmg: 0.2, a0Base: 0.9, a0Slope: 0.09327289091160869, beta: 0.05, kDecay: 0.05, fres: 0.11860824240340312, kUnload: 0.1 } },
+  { ad: "EGL", c: { E: 25.885, Ez: 10.4, nu: 0.11331, rho: 1970, GIIc: 2110 }, v: { tauP: 33.337690526848135, dmax: 0.9206016309803141, pDmg: 0.24735173013699763, a0Base: 0.6449733946514028, a0Slope: 0.3546715787432486, beta: 5.0, kDecay: 0.05, fres: 0.08476793571934536, kUnload: 0.1 } },
+  { ad: "KEV", c: { E: 43.01, Ez: 5.5, nu: 0.04374, rho: 1380, GIIc: 1358 }, v: { tauP: 27.001561590494493, dmax: 0.6050676855599374, pDmg: 0.2, a0Base: 0.1514619090196022, a0Slope: 0.8476895528894174, beta: 0.9977093255445552, kDecay: 0.3180202195944364, fres: 1.0, kUnload: 2.8963890509960133 } },
+  { ad: "CG", c: { E: 52.426, Ez: 10.3498, nu: 0.1105, rho: 1785, GIIc: 880 }, v: { tauP: 43.72900579723208, dmax: 0.7713643537536591, pDmg: 0.2, a0Base: 0.9, a0Slope: 0.0, beta: 5.0, kDecay: 0.05, fres: 0.596539535545731, kUnload: 2.635668713051949 } },
+  { ad: "CA", c: { E: 60.977, Ez: 7.1709, nu: 0.05143, rho: 1490, GIIc: 880 }, v: { tauP: 45.65676351877226, dmax: 0.9066598818222988, pDmg: 0.2, a0Base: 0.9, a0Slope: 0.09989999999999997, beta: 1.4416626451671135, kDecay: 0.05, fres: 0.13784405846992043, kUnload: 0.1 } },
+  { ad: "GA", c: { E: 34.3999, Ez: 7.19497, nu: 0.0532167, rho: 1675, GIIc: 1358 }, v: { tauP: 35.10664410548471, dmax: 0.9368130198683566, pDmg: 0.2, a0Base: 0.9, a0Slope: 0.031039077985477434, beta: 0.82840882009742, kDecay: 3.1742659000864917, fres: 1.0, kUnload: 20.0 } },
 ];
 function studyCalComp(cn) {
   const yakin = (a, b) => typeof a === "number" && typeof b === "number" && Math.abs(a - b) <= 0.005 * Math.max(Math.abs(b), 1e-9);
