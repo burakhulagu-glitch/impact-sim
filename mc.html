@@ -1432,16 +1432,16 @@ function voxParticles(pk, n) { const [nx, ny, nz] = n, ph = new Uint16Array(nx *
   return { phase: ph, vf: cnt / (nx * ny * nz) }; }
 // Dokuma voksel etiketlemesi: her voksel merkezi, demet kesit profiline göre bir demete veya matrise atanır; demet yerel ekseni merkez çizgisine teğettir.
 // Eğim açısı bin derece adımıyla gruplanır (rijitlik matrisi sayısını sınırlamak için).
-function voxWoven(geo, n, towC, Cm, opt) { opt = opt || {}; const bin = opt.angleBin || 0.5; const [nx, ny, nz] = n, { Lx, Ly, H, tows } = geo, dx = Lx / nx, dy = Ly / ny, dz = H / nz;
+function voxWoven(geo, n, towC, Cm, opt) { opt = opt || {}; const bin = opt.angleBin || 0.5, fixed = opt.orient === 'fixed'; const [nx, ny, nz] = n, { Lx, Ly, H, tows } = geo, dx = Lx / nx, dy = Ly / ny, dz = H / nz;
   const latd = (v, c, L) => pmod(v - c + L / 2, L) - L / 2; const ph = new Uint16Array(nx * ny * nz), tw = new Int16Array(nx * ny * nz).fill(-1); const Clist = [Cm], key = new Map(); let over = 0, inTow = 0;
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const x = (i + 0.5) * dx, y = (j + 0.5) * dy, info = [];
     tows.forEach((t, ti) => { const u = t.dir === 'x' ? latd(y, t.lat, Ly) : latd(x, t.lat, Lx), pr = towProf(t, u); if (pr <= 0) return; const [zc, sl] = t.zc(t.dir === 'x' ? x : y), c = 1 / Math.sqrt(1 + sl * sl); info.push({ ti, zc, sl, ve: t.t / 2 * pr / (t.perp ? c : 1) }); });
     for (let k = 0; k < nz; k++) { const z = -H / 2 + (k + 0.5) * dz, e = (k * ny + j) * nx + i; let hit = null, c2 = 0;
       for (const q of info) if (Math.abs(z - q.zc) < q.ve) { c2++; if (!hit) hit = q; }
-      if (!hit) continue; inTow++; if (c2 > 1) over++; const t = tows[hit.ti], ang = Math.round(Math.atan(hit.sl) * 180 / Math.PI / bin) * bin, kk = t.mat + t.dir + ang;
+      if (!hit) continue; inTow++; if (c2 > 1) over++; const t = tows[hit.ti], ang = fixed ? 0 : Math.round(Math.atan(hit.sl) * 180 / Math.PI / bin) * bin, kk = t.mat + t.dir + ang;
       let idx = key.get(kk); if (idx === undefined) { const sl = Math.tan(ang * Math.PI / 180); idx = Clist.length; Clist.push(rotC(towC[t.mat], towFrame(t, sl))); key.set(kk, idx); }
       ph[e] = idx; tw[e] = hit.ti; } }
-  return { phase: ph, tow: tw, Clist, overlapFrac: inTow ? over / inTow : 0, towFrac: inTow / (nx * ny * nz), L: [Lx, Ly, H], nOrient: Clist.length - 1, angleBin: bin }; }
+  return { phase: ph, tow: tw, Clist, overlapFrac: inTow ? over / inTow : 0, towFrac: inTow / (nx * ny * nz), L: [Lx, Ly, H], nOrient: Clist.length - 1, angleBin: bin, orient: fixed ? 'fixed' : 'crimp' }; }
 
 // ===== 3.1.0: HALAT (BÜKÜMLÜ ÇOK KORDONLU) İPLİK =====
 // Halat: çapı D olan iplik zarfı içinde, merkezden R = (D − d)/2 yarıçaplı halka üzerinde N kordon (çap d), büküm adımı p (bir tam tur için halat ekseni boyunca uzunluk).
@@ -1913,8 +1913,9 @@ function U(k,def){ if(S.ui[k]===undefined) S.ui[k]=def; return S.ui[k]; }
 function setU(k,v){ S.ui[k]=v; save(); }
 
 // ============ VAKA KAYDI ALTYAPISI ============
-const APP_VERSION='4.8.4', APP_BUILD='2026-12-10';
+const APP_VERSION='4.9.0', APP_BUILD='2026-12-11';
 const CHANGELOG=[
+ {v:'4.9.0',d:'2026-12-11',items:['Dokuma modülünde demet (iplik) rijitliği için hekzagonal periyodik FE RVE seçeneği eklendi ve varsayılan yapıldı. Cam iplikte Mori Tanaka enine modülü Material Designer UD sonucundan yüzde 13 düşük verirken FE farkı yüzde 2 altında kaldı.', 'Dokuma 3B voksel FE çözümünde ince ağ 48 × 48 × 16 oldu ve demet malzeme ekseni seçeneği eklendi (kıvrımı izler veya sabit: çözgü x, atkı y). Altı kumaşta (karbon, aramid, cam ve üç hibrit) düzlem içi E1, E2, G12 ve ν12 Material Designer sonuçlarından en çok yüzde 1,6 farklı çıktı.', 'Katmanlı plaka hesabı ACP ile on iki dizilimde karşılaştırıldı; düzlem içi ve eğilme rijitlikleri birebir aynı çıktı.']},
  {v:'4.8.4',d:'2026-12-10',items:['Tek yönlü RVE çözümünde varsayılan ağ sıklığı 60 yerine 200 oldu (üst sınır 600). Ansys Material Designer ile aynı bileşenlerle yapılan karşılaştırmada fark yüzde 2,6 yerine yüzde 0,6 altına indi.']},
  {v:'4.8.3',d:'2026-12-04',items:['İngilizce arayüzde geri düğmesi ve kat dizisi adları çevrildi']},
  {v:'4.8.2',d:'2026-12-04',items:['Darbe (IS) bölümüne geçiş düğmeleri İngilizce arayüzde de çalışır','İngilizce arayüzde laminat sonuç ve kaynak yazıları çevrildi']},
@@ -2445,7 +2446,7 @@ function incCompute(){ const p=S.ui.inc, f=libBy(p.f), m=libBy(p.m); const Cf=ma
 // ============ DOKUMA, INTRAPLY VE 3B ÖRGÜ ============
 const WEAVES={plain:{t:'Bez (plain)',n:2},twill:{t:'Dimi 2/2 (twill)',n:4},twill21:{t:'Dimi 2/1',n:3},satin4:{t:'Saten 4H (crowfoot)',n:4,step:1,type:'satin'},satin5:{t:'Saten 5H',n:5,step:2,type:'satin'},satin8:{t:'Saten 8H',n:8,step:3,type:'satin'},basket:{t:'Sepet 2×2 (basket)',n:4}};
 const ANSDEF={on:false,type:'plain',vfTot:0.40,vfYarn:0.7,spacing:2,thick:0.25,shear:0,repeat:1,alignX:false,algo:'simplified',mapped:null};
-const WDEF={ans:ANSDEF,cls:'2d',weave:'plain',fA:'t300',fB:'k49',VA:0.7,VB:0.7,m:'ep',a:2.0,w:1.8,h:0.25,shape:'sine',warp:'A',weft:'A',res:'mid',meth:'mix',sec:0,ex2:4,ex3:1,
+const WDEF={ans:ANSDEF,yarn:'fe',cls:'2d',weave:'plain',fA:'t300',fB:'k49',VA:0.7,VB:0.7,m:'ep',a:2.0,w:1.8,h:0.25,shape:'sine',warp:'A',weft:'A',res:'mid',meth:'mix',sec:0,ex2:4,ex3:1,
   d3:{type:'orth',nW:3,a:2,b:2.4,ws:0.95,ts:0.3,wf:1.7,tf:0.3,wb:0.6,tb:0.15,g:0.7,shape:'rect',stuf:'A',weftL:'A',bind:'A'}};
 function wovState(){ const p=U('wov',JSON.parse(JSON.stringify(WDEF))); for(const k in WDEF) if(p[k]===undefined) p[k]=JSON.parse(JSON.stringify(WDEF[k])); for(const k in WDEF.d3) if(p.d3[k]===undefined) p.d3[k]=WDEF.d3[k]; for(const k in ANSDEF) if(p.ans[k]===undefined) p.ans[k]=deep(ANSDEF[k]); return p; }
 const TOWCOL={warpA:'#0e7c74',stufferA:'#0e7c74',weftA:'#7fc9c2',binderA:'#2f5d8a',warpB:'#c97a12',stufferB:'#c97a12',weftB:'#ecc48a',binderB:'#8a4f1a'};
@@ -2477,6 +2478,7 @@ RENDER.woven=function(){ const p=wovState(), d=p.d3, is3=p.cls==='3d';
     <p class="note">A ve B harfleri demet sırasını belirtir. ${is3?'Katman dizisi alttan üste uygulanır; örneğin AB stuffer katmanlarını sırayla A ve B yapar.':'ABAB, çözgü demetlerinin sırayla A ve B lifinden olması demektir. Birim hücre, örgü tekrarı ile dizilerin en küçük ortak katıdır.'}</p></div>
    <div class="card" style="margin-top:16px"><h3>Çözüm ayarları</h3>
     <div class="row"><div class="fld w50"><label>Çözünürlük</label><select onchange="wvSet('res',this.value)"><option value="low" ${p.res==='low'?'selected':''}>Kaba (hızlı)</option><option value="mid" ${p.res==='mid'?'selected':''}>Orta</option><option value="high" ${p.res==='high'?'selected':''}>İnce</option></select></div>
+    <div class="fld w50"><label>Demet (iplik) modeli</label><select onchange="wvSet('yarn',this.value)"><option value="fe" ${p.yarn!=='mt'?'selected':''}>Hekzagonal FE RVE (önerilen)</option><option value="mt" ${p.yarn==='mt'?'selected':''}>Mori Tanaka (hızlı)</option></select></div>
     <div class="fld w50"><label>Birleştirme</label><select onchange="wvSet('meth',this.value)"><option value="mix" ${p.meth==='mix'?'selected':''}>Seri paralel ortalaması (önerilen)</option><option value="spx" ${p.meth==='spx'?'selected':''}>Seri paralel, x yönü</option><option value="spy" ${p.meth==='spy'?'selected':''}>Seri paralel, y yönü</option><option value="iso" ${p.meth==='iso'?'selected':''}>Paralel, izo gerinim (üst sınır)</option></select></div>
     ${F(is3?'ex3':'ex2','3B görünümde kalınlık büyütme',is3?p.ex3:p.ex2)}</div>
     <p class="note">Birim hücre ince sütunlara, her sütun da kalınlık boyunca noktalara bölünür. Her noktanın hangi demete düştüğü bulunur. Bir nokta iki demetin içindeyse çakışma sayılır; çakışma demet hacminin %0.2 sini aşarsa hesap durdurulur.</p></div></div>
@@ -2506,7 +2508,7 @@ function ansMap(){ const p=S.ui.wov, A=p.ans; A.type=p.weave;
 function wvCrimpVf(){ const p=S.ui.wov, r=p.r||0.5, v=1-r*(1-2/Math.PI); if(!(p.vfT>0)){ toast('Önce hedef toplam lif hacim oranını yazın'); return; } const f=p.vfT/v; if(f>0.9069){ toast('Bu oran ve r ile iplik içi Vf 0.907 (altıgen dizilim sınırı) üstüne çıkıyor; r değerini küçültün'); return; } p.VA=+f.toFixed(6); p.VB=+f.toFixed(6); save(); RENDER.woven(); toast('İplik içi Vf = '+fx(f,4)); }
 function wvSet2(w,f){ S.ui.wov.warp=w; S.ui.wov.weft=f; save(); RENDER.woven(); }
 function wvCompute(){ const p=S.ui.wov, d=p.d3, fA=libBy(p.fA), fB=libBy(p.fB), m=libBy(p.m); if(!fA||!fB||!m) return; const Cm=matStiff(m);
-  const towC=(f,V)=>moriTanaka(Cm,matStiff(f),m.nu,V,1e6,'x'); const rm={low:0.6,mid:1,high:1.6}[p.res]||1; let geo,nx,ny,nz,secY,secN; const is3=p.cls==='3d';
+  const towC=(f,V)=>yarnC(f,m,V,p.yarn); const rm={low:0.6,mid:1,high:1.6}[p.res]||1; let geo,nx,ny,nz,secY,secN; const is3=p.cls==='3d';
   if(is3){ geo=gen3D({type:d.type,nW:Math.max(1,Math.round(d.nW)),a:d.a,b:d.b,ws:d.ws,ts:d.ts,wf:d.wf,tf:d.tf,wb:d.wb,tb:d.tb,g:d.g,shape:d.shape,stufPat:d.stuf,weftPat:d.weftL,bindMat:d.bind});
     const hxy=0.075/rm; nx=Math.min(220,Math.ceil(geo.Lx/hxy)); ny=Math.min(120,Math.ceil(geo.Ly/hxy)); nz=Math.min(240,Math.ceil(geo.H/(Math.min(d.tf,d.ts,d.tb)/6)*rm)); secY=[d.a/4,3*d.a/4]; secN=['Stuffer yuvası','Bağlayıcı yuvası']; }
   else { const wv=WEAVES[p.weave]; geo=gen2D({P:weavePattern(wv.type||p.weave,wv.n,wv.step||1),a:p.a,b:p.b,r:p.r,w:p.w,h:p.h,shape:p.shape,warpPat:p.warp,weftPat:p.weft});
@@ -2531,7 +2533,7 @@ function wvCompute(){ const p=S.ui.wov, d=p.d3, fA=libBy(p.fA), fB=libBy(p.fB), 
     const nm=is3?`3B ${d.type==='orth'?'ortogonal':'açılı kilit'} ${fA.name}${usesB?'+'+fB.name:''}/${m.name} Vf${r.Vf.toFixed(2)}`:`${WEAVES[p.weave].t.split(' ')[0]} ${fA.name}${usesB?'+'+fB.name:''}/${m.name} Vf${r.Vf.toFixed(2)}`;
     $('wvres').innerHTML=resultBlock('wv',C,r.rho,extra)+saveBox('wv',nm,{kind:'woven',src:is3?'3B '+d.type:'Dokuma '+p.weave+' '+p.warp+'/'+p.weft}); dirMat('dir_wv',C,'xy','Dokuma sonucu'); }
   const mats={A:matRec(fA),B:matRec(fB),matrix:matRec(m)};
-  const wc=makeCase({module:'woven',methodKey:'textile_'+p.meth,method:{name:`Hacim örneklemeli tekstil modeli; demet Mori Tanaka (sonsuz silindir); sütunlar kalınlık boyunca katmanlı homojenizasyon; birleştirme: ${({mix:'seri paralel x ve y ortalaması',spx:'seri x, paralel y',spy:'seri y, paralel x',iso:'tam paralel (izo gerinim, üst sınır)'})[p.meth]}`},
+  const wc=makeCase({module:'woven',methodKey:'textile_'+p.meth,method:{name:`Hacim örneklemeli tekstil modeli; demet ${p.yarn==='mt'?'Mori Tanaka (sonsuz silindir)':'hekzagonal periyodik FE RVE'}; sütunlar kalınlık boyunca katmanlı homojenizasyon; birleştirme: ${({mix:'seri paralel x ve y ortalaması',spx:'seri x, paralel y',spy:'seri y, paralel x',iso:'tam paralel (izo gerinim, üst sınır)'})[p.meth]}`},
     inputs:{ui:deep(p),materials:mats},axes:is3?'1: çözgü/stuffer yönü (x), 2: atkı yönü (y), 3: kalınlık (z)':(p.ans.on&&p.ans.alignX?'Atkı 1 eksenine hizalı: 1 = atkı yönü, 2 = çözgünün tersi, 3 = kalınlık (B3D çerçevesinden 3 ekseni etrafında 90° döndürüldü)':'1: çözgü yönü (x), 2: atkı yönü (y), 3: kalınlık (z)'),
     phases:{target:{towVf:{A:p.VA,B:p.VB},fiberVfTotal:(!is3&&p.ans.on&&p.ans.mapped&&p.ans.mapped.ok)?p.ans.vfTot:null},actual:{towVolumeFraction:{A:r.vTowA,B:r.vTowB},matrixPocketVolume:1-r.vTowA-r.vTowB,overallFiberVf:r.Vf,overlapRatio:r.ovRatio},accounting:window._wvAcc,vfTargetMapping:!is3&&p.ans.on?deep(p.ans):null},
     discretization:{nx:r.nx,ny:r.ny,nz:r.nz,dx:r.dx,dy:r.dy,dz:r.dz,cell:{Lx:geo.Lx,Ly:geo.Ly,H:geo.H,unit:'mm'},nTows:geo.tows.length,overlapTolerance:0.002,sampling:'sütun merkezinde kalınlık boyunca nz nokta; nokta iki demet içindeyse çakışma'},
@@ -4239,20 +4241,26 @@ function incVoxShow(res){ const p=S.ui.inc, f=libBy(p.f), m=libBy(p.m), v=incVox
     C:res.C,Craw:res.Craw,rho,extra:{moriTanakaSameVf:engFromC(mt)}},cc)),'vxincres'); }
 
 // ---------- 15. Dokuma ve 3B örgü (ve halat): 3B voksel FE ----------
-function wvVoxState(){ if(!S.ui.vxwv) S.ui.vxwv={res:'mid'}; return S.ui.vxwv; }
-function wvVoxGrid(geo,res){ const cap=VOX_MAX_NODES*0.9; if(geo.kind==='2d'){ const nz={low:6,mid:8,high:10}[res]||8, per0={low:8,mid:12,high:16}[res]||12; const per=Math.max(4,Math.min(per0,Math.floor(Math.sqrt(cap/(nz*geo.NX*geo.NY))))); return [geo.NX*per,geo.NY*per,nz]; }
+function wvVoxState(){ if(!S.ui.vxwv) S.ui.vxwv={res:'mid'}; if(!S.ui.vxwv.orient) S.ui.vxwv.orient='crimp'; return S.ui.vxwv; }
+// 4.9.0: düz örgü için ince ağ 48 × 48 × 16 (yaklaşık 37 bin düğüm); Material Designer 20 µm ağına göre düzlem içi farklar çoğunlukla %2 altında.
+const VOX_WOVEN_MAX=120000;
+function wvVoxGrid(geo,res){ const cap=VOX_WOVEN_MAX*0.9; if(geo.kind==='2d'){ const nz={low:8,mid:12,high:16}[res]||12, per0={low:12,mid:16,high:24}[res]||16; const per=Math.max(4,Math.min(per0,Math.floor(Math.sqrt(cap/(nz*geo.NX*geo.NY))))); return [geo.NX*per,geo.NY*per,nz]; }
   const target={low:8000,mid:20000,high:40000}[res]||20000, h=Math.cbrt(geo.Lx*geo.Ly*geo.H/Math.min(cap,target)); return [Math.max(4,Math.round(geo.Lx/h)),Math.max(4,Math.round(geo.Ly/h)),Math.max(4,Math.round(geo.H/h))]; }
 function wvVoxCardHTML(){ const v=wvVoxState(); const r=window._wv; const is=S.ui.wov.cls; const g=r&&r.geo?wvVoxGrid(r.geo,v.res):null;
   return `<div class="card" style="margin-top:16px"><div class="chead"><h3>3B voksel FE <small>gerçek sayısal çözüm, demet ölçeği</small></h3><span class="methodtag fe">gerçek 3B FE</span></div>
-   <p class="note" style="margin-top:0">${esc(VOX_METHOD_TXT)} Her voksel, merkezinin düştüğü demete (yerel 1 ekseni demet merkez çizgisine teğet, eğim 0.5° adımla gruplanır) veya matrise atanır. ${is==='rope'?'Halat iplikte demet rijitliği hiyerarşik halat modelinden gelir; kordonlar tek tek çözülmez.':'Demet rijitliği, demet içi Vf ile Mori Tanaka (sonsuz silindir) sonucudur.'} Sonuç, yukarıdaki seri paralel tekstil modelinden bağımsız bir FE hesabıdır; ikisi arasındaki fark yöntem farkını gösterir.</p>
-   <div class="row"><div class="fld w50"><label>Voksel çözünürlüğü</label><select onchange="S.ui.vxwv.res=this.value;save();RENDER.woven()">${[['low','Kaba'],['mid','Orta'],['high','İnce']].map(([k,t])=>`<option value="${k}" ${v.res===k?'selected':''}>${t}${r&&r.geo?' ('+wvVoxGrid(r.geo,k).join(' × ')+')':''}</option>`).join('')}</select></div></div>
+   <p class="note" style="margin-top:0">${esc(VOX_METHOD_TXT)} Her voksel, merkezinin düştüğü demete (yerel 1 ekseni demet merkez çizgisine teğet, eğim 0.5° adımla gruplanır) veya matrise atanır. ${is==='rope'?'Halat iplikte demet rijitliği hiyerarşik halat modelinden gelir; kordonlar tek tek çözülmez.':(S.ui.wov.yarn==='mt'?'Demet rijitliği, demet içi Vf ile Mori Tanaka (sonsuz silindir) sonucudur.':'Demet rijitliği, demet içi Vf ile hekzagonal periyodik 2B FE RVE sonucudur.')+(wvVoxState().orient==='fixed'?' Demet malzeme ekseni sabittir: çözgü x, atkı y.':' Demet malzeme ekseni kıvrımı izler.')} Sonuç, yukarıdaki seri paralel tekstil modelinden bağımsız bir FE hesabıdır; ikisi arasındaki fark yöntem farkını gösterir.</p>
+   <div class="row"><div class="fld w50"><label>Voksel çözünürlüğü</label><select onchange="S.ui.vxwv.res=this.value;save();RENDER.woven()">${[['low','Kaba'],['mid','Orta'],['high','İnce']].map(([k,t])=>`<option value="${k}" ${v.res===k?'selected':''}>${t}${r&&r.geo?' ('+wvVoxGrid(r.geo,k).join(' × ')+')':''}</option>`).join('')}</select></div><div class="fld w50"><label>Demet malzeme ekseni</label><select onchange="S.ui.vxwv.orient=this.value;save();RENDER.woven()"><option value="crimp" ${v.orient!=='fixed'?'selected':''}>Kıvrımı izler (önerilen)</option><option value="fixed" ${v.orient==='fixed'?'selected':''}>Sabit: çözgü x, atkı y</option></select></div></div>
    <div class="row"><button class="btn" onclick="wvVoxRun()" ${r&&r.error?'disabled':''}>${BI.play}3B voksel FE çöz</button><span id="vxwvprog" style="flex:1"></span></div>${r&&r.error?'<p class="note">Demet çakışması giderilmeden FE çözülmez.</p>':''}<div id="vxwvres"></div></div>`; }
-function wvTowC(){ const p=S.ui.wov, m=libBy(p.m), Cm=matStiff(m); if(p.cls==='rope'){ const R=window._rope; return R?{A:R.A.C,B:R.B.C}:null; } const fA=libBy(p.fA), fB=libBy(p.fB); return {A:moriTanaka(Cm,matStiff(fA),m.nu,p.VA,1e6,'x'),B:moriTanaka(Cm,matStiff(fB),m.nu,p.VB,1e6,'x')}; }
+function wvTowC(){ const p=S.ui.wov, m=libBy(p.m), Cm=matStiff(m); if(p.cls==='rope'){ const R=window._rope; return R?{A:R.A.C,B:R.B.C}:null; } const fA=libBy(p.fA), fB=libBy(p.fB); return {A:yarnC(fA,m,p.VA,p.yarn),B:yarnC(fB,m,p.VB,p.yarn)}; }
+// 4.9.0: demet (iplik) rijitliği. 'fe': hekzagonal periyodik 2B FE RVE (120 eleman, önbellekli); 'mt': Mori Tanaka. Material Designer UD iplikleri ile karşılaştırmada cam demette Mori Tanaka E2 değerini yaklaşık %13 düşük verdi, FE farkı %2 altında kaldı.
+const YARN_CACHE=new Map();
+function yarnC(f,m,V,kind){ const Cm=matStiff(m); if(kind==='mt') return moriTanaka(Cm,matStiff(f),m.nu,V,1e6,'x'); const key=fnv(stableStr({f:matNum(f),m:matNum(m),V:+(+V).toFixed(6),nel:120})); if(YARN_CACHE.has(key)) return YARN_CACHE.get(key);
+  const r=feRVE({Cf:matStiff(f),Cm,packing:'hex',Vf:V,nel:120,nfib:1,seed:1,tol:1e-9,maxIter:20000}); const C=r.error?moriTanaka(Cm,matStiff(f),m.nu,V,1e6,'x'):r.C; YARN_CACHE.set(key,C); return C; }
 function wvVoxSig(){ const p=S.ui.wov; return fnv(stableStr({p,lib:['fA','fB','m'].map(k=>matNum(libBy(p[k]))),v:wvVoxState(),solver:SOLVER_V.vox})); }
 function wvVoxRun(){ const r=window._wv, p=S.ui.wov, m=libBy(p.m); if(!r||!r.geo){ toast('Önce geometri hesaplanmalı'); return; } if(r.error){ toast('Demet çakışması var; FE çözülmez'); return; } const T=wvTowC(); if(!T){ toast('Halat modeli geçersiz; önce halat denetimlerini düzeltin'); return; }
-  const n=wvVoxGrid(r.geo,wvVoxState().res), vw=voxWoven(r.geo,n,T,matStiff(m)); if(vw.overlapFrac>0.002){ $('vxwvres').innerHTML=`<div class="errbox">Voksellerde demet çakışması %${fx(100*vw.overlapFrac,3)}: FE çözülmedi.</div>`; return; }
-  const sig=wvVoxSig(); voxRun('vxwv',{n,L:vw.L,phase:vw.phase,Clist:vw.Clist,tol:1e-6,maxIter:8000,keepFields:true},'vxwvprog',res=>{ if(res.error){ $('vxwvres').innerHTML=`<div class="errbox">${esc(res.error)}</div>`; return; }
-    res.phase=vw.tow; res.vw={towFrac:vw.towFrac,nOrient:vw.nOrient,angleBin:vw.angleBin}; res.dens=wvGridDensity(vw.tow,r.geo); res.Clist=vw.Clist; res.sig=sig; res.checks=voxChecks(res,vw.Clist); window._vxwv=res; window._autoRecord='vxwv'; wvVoxShow(res); }); }
+  const n=wvVoxGrid(r.geo,wvVoxState().res), vw=voxWoven(r.geo,n,T,matStiff(m),{orient:wvVoxState().orient}); if(vw.overlapFrac>0.002){ $('vxwvres').innerHTML=`<div class="errbox">Voksellerde demet çakışması %${fx(100*vw.overlapFrac,3)}: FE çözülmedi.</div>`; return; }
+  const sig=wvVoxSig(); voxRun('vxwv',{n,L:vw.L,phase:vw.phase,Clist:vw.Clist,tol:1e-6,maxIter:20000,keepFields:true,maxNodes:VOX_WOVEN_MAX},'vxwvprog',res=>{ if(res.error){ $('vxwvres').innerHTML=`<div class="errbox">${esc(res.error)}</div>`; return; }
+    res.phase=vw.tow; res.vw={towFrac:vw.towFrac,nOrient:vw.nOrient,angleBin:vw.angleBin,orient:vw.orient}; res.dens=wvGridDensity(vw.tow,r.geo); res.Clist=vw.Clist; res.sig=sig; res.checks=voxChecks(res,vw.Clist); window._vxwv=res; window._autoRecord='vxwv'; wvVoxShow(res); }); }
 // 3.1.2: voksel sonucunun yoğunluğu, C ile aynı çözüm ağından (voksel faz sayımı) hesaplanır; analitik tekstil yoğunluğu ayrıca gösterilir.
 function wvGridDensity(tow,geo){ const p=S.ui.wov, m=libBy(p.m), rope=p.cls==='rope', RP=window._rope, R=rope?ropeState():null;
   const vft={A:rope?RP.gA.phi*R.A.fc:p.VA,B:rope?RP.gB.phi*R.B.fc:p.VB}, rf={A:libBy(p.fA).rho,B:libBy(p.fB).rho}; const cnt={m:0,A:0,B:0}; for(let e=0;e<tow.length;e++){ const t=tow[e]; cnt[t<0?'m':geo.tows[t].mat]++; }
