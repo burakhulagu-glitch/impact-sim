@@ -670,6 +670,7 @@ function weavePattern(type, n, step) {
 }
 // demet kesit profili: yanal konum u için kalınlık oranı (0..1)
 function towProf(t, u) { const au = Math.abs(u); if (au > t.w / 2) return 0; if (t.shape === 'rect') return 1;
+  if (t.shape === 'crimp') { const fl = t.pitch * (1 - t.r) / 2; if (au <= fl) return 1; if (au >= t.pitch / 2) return 0; return Math.cos(Math.PI * (au - fl) / (t.r * t.pitch)); } /* Chou ve Ishikawa kıvrım modeli (Mital, Murthy, Chamis, NASA TM 107165, 1996, Denk. 1 ve 2): düz bölüm ve au = r × aralık uzunluğunda kosinüs geçiş */
   if (t.shape === 'ellipse') { const q = 2 * au / t.w; return Math.sqrt(Math.max(0, 1 - q * q)); }
   const c0 = Math.cos(Math.PI * t.w / (2 * t.pitch)); return Math.max(0, (Math.cos(Math.PI * au / t.pitch) - c0) / (1 - c0)); }
 function cosRamp(s, c, g) { // c merkezli, g genişlikli yumuşak geçiş: [f, df/ds], f 0 dan 1 e
@@ -678,16 +679,19 @@ function cosRamp(s, c, g) { // c merkezli, g genişlikli yumuşak geçiş: [f, d
 // 2B örgü geometrisi
 function gen2D(p) {
   const n = p.P.length, NX = lcm(n, p.weftPat.length), NY = lcm(n, p.warpPat.length);
-  const a = p.a, w = p.w, h = p.h, ht = h / 2, Lx = NX * a, Ly = NY * a;
+  const a = p.a, b = p.b > 0 ? p.b : p.a, cr = p.shape === 'crimp', r = cr ? Math.min(1, Math.max(0.05, p.r || 0.5)) : 1, h = p.h, ht = h / 2, Lx = NX * b, Ly = NY * a;
+  const ww = cr ? a : p.w, wf = cr ? b : (p.b > 0 ? p.w * b / a : p.w);
   const st = (i, j) => p.P[pmod(i, n)][pmod(j, n)] ? 1 : -1;
+  // yol: iki kesişme merkezi arasında; kıvrım modelinde geçiş yalnız ortadaki r payında (au = r × aralık)
+  const path = (z0, z1, t, L) => { if (!cr) return [z0 + (z1 - z0) * (1 - Math.cos(Math.PI * t)) / 2, (z1 - z0) * Math.PI / (2 * L) * Math.sin(Math.PI * t)];
+    const sN = (t - (1 - r) / 2) / r; if (sN <= 0) return [z0, 0]; if (sN >= 1) return [z1, 0];
+    return [z0 + (z1 - z0) * (1 - Math.cos(Math.PI * sN)) / 2, (z1 - z0) * Math.PI / (2 * r * L) * Math.sin(Math.PI * sN)]; };
   const tows = [];
-  for (let i = 0; i < NY; i++) tows.push({ dir: 'x', lat: i * a + a / 2, w, t: ht, shape: p.shape, pitch: a, role: 'warp', mat: p.warpPat[i % p.warpPat.length], name: 'Çözgü ' + (i + 1),
-    zc: x => { const tx = (x - a / 2) / a, j0 = Math.floor(tx), t = tx - j0, z0 = st(i, j0) * ht / 2, z1 = st(i, j0 + 1) * ht / 2;
-      return [z0 + (z1 - z0) * (1 - Math.cos(Math.PI * t)) / 2, (z1 - z0) * Math.PI / (2 * a) * Math.sin(Math.PI * t)]; } });
-  for (let j = 0; j < NX; j++) tows.push({ dir: 'y', lat: j * a + a / 2, w, t: ht, shape: p.shape, pitch: a, role: 'weft', mat: p.weftPat[j % p.weftPat.length], name: 'Atkı ' + (j + 1),
-    zc: y => { const ty = (y - a / 2) / a, i0 = Math.floor(ty), t = ty - i0, z0 = -st(i0, j) * ht / 2, z1 = -st(i0 + 1, j) * ht / 2;
-      return [z0 + (z1 - z0) * (1 - Math.cos(Math.PI * t)) / 2, (z1 - z0) * Math.PI / (2 * a) * Math.sin(Math.PI * t)]; } });
-  return { Lx, Ly, H: h, tows, NX, NY, kind: '2d' };
+  for (let i = 0; i < NY; i++) tows.push({ dir: 'x', lat: i * a + a / 2, w: ww, t: ht, shape: p.shape, pitch: a, r, role: 'warp', mat: p.warpPat[i % p.warpPat.length], name: 'Çözgü ' + (i + 1),
+    zc: x => { const tx = (x - b / 2) / b, j0 = Math.floor(tx), t = tx - j0; return path(st(i, j0) * ht / 2, st(i, j0 + 1) * ht / 2, t, b); } });
+  for (let j = 0; j < NX; j++) tows.push({ dir: 'y', lat: j * b + b / 2, w: wf, t: ht, shape: p.shape, pitch: b, r, role: 'weft', mat: p.weftPat[j % p.weftPat.length], name: 'Atkı ' + (j + 1),
+    zc: y => { const ty = (y - a / 2) / a, i0 = Math.floor(ty), t = ty - i0; return path(-st(i0, j) * ht / 2, -st(i0 + 1, j) * ht / 2, t, a); } });
+  return { Lx, Ly, H: h, tows, NX, NY, kind: '2d', a, b, r };
 }
 // 3B örgü geometrisi: ortogonal veya katmandan katmana açılı kilit
 // p: {type:'orth'|'l2l', nW, a, b, ws, ts, wf, tf, wb, tb, g, shape, stufPat, weftPat, bindMat}
@@ -1207,10 +1211,10 @@ function stepVerdict(ck, R) { R = Object.assign({}, STEP_RULES, R || {}); const 
 // ===== Dokuma: hedef toplam Vf için iplik genişliği w (kesit sinüs uyumlu lentiküler) =====
 // Vf_toplam = Σ V_i f_i ; V_i: i ailesinin geometrik iplik hacmi payı, f_i: iplik içi lif payı
 // kesit profili integrali I(w) = ∫ prof(u) du (yanal), demet aralığı a ile
-function profIntegral(shape, w, a) { if (shape === 'rect') return w; if (shape === 'ellipse') return Math.PI * w / 4;
+function profIntegral(shape, w, a, r) { if (shape === 'rect') return w; if (shape === 'ellipse') return Math.PI * w / 4; if (shape === 'crimp') { r = r || 0.5; return a * (1 - r * (1 - 2 / Math.PI)); }
   const c0 = Math.cos(Math.PI * w / (2 * a)); return ((2 * a / Math.PI) * Math.sin(Math.PI * w / (2 * a)) - c0 * w) / (1 - c0); }
 // 2B örgüde düşey kalınlık tanımıyla iplik hacmi kıvrımdan bağımsızdır: V_iplik = (ht I / (a h)) × 2 = I / a (ht = h/2)
-function wovenYarnVolumes(o, w) { const n = o.P.length, NX = lcm(n, o.weftPat.length), NY = lcm(n, o.warpPat.length), I = profIntegral(o.shape || 'sine', w, o.a), per = I / o.a;
+function wovenYarnVolumes(o, w) { const n = o.P.length, NX = lcm(n, o.weftPat.length), NY = lcm(n, o.warpPat.length), I = profIntegral(o.shape || 'sine', w, o.a, o.r), per = I / o.a;
   const cnt = (pat, N, m) => { let k = 0; for (let i = 0; i < N; i++) if (pat[i % pat.length] === m) k++; return k / N; };
   const vA = per * 0.5 * (cnt(o.warpPat, NY, 'A') + cnt(o.weftPat, NX, 'A')), vB = per * 0.5 * (cnt(o.warpPat, NY, 'B') + cnt(o.weftPat, NX, 'B')); return { vA, vB, yarn: per }; }
 function wovenMapVf(o) { // o: {P, a, h, warpPat, weftPat, fA, fB, target, shape}
@@ -2448,10 +2452,11 @@ const TOWCOL={warpA:'#0e7c74',stufferA:'#0e7c74',weftA:'#7fc9c2',binderA:'#2f5d8
 const towColor=t=>TOWCOL[t.role+t.mat]||'#999';
 RENDER.woven=function(){ const p=wovState(), d=p.d3, is3=p.cls==='3d';
   const F=(k,l,v,st)=>`<div class="fld w50"><label>${l}</label><input type="number" step="${st||'any'}" value="${v}" onchange="wvSet('${k}',+this.value)"></div>`;
-  const SH=(k,v)=>`<div class="fld w50"><label>Demet kesiti</label><select onchange="wvSet('${k}',this.value)"><option value="sine" ${v==='sine'?'selected':''}>Sinüs uyumlu lentiküler</option><option value="ellipse" ${v==='ellipse'?'selected':''}>Elips</option><option value="rect" ${v==='rect'?'selected':''}>Dikdörtgen</option></select></div>`;
+  const SH=(k,v)=>`<div class="fld w50"><label>Demet kesiti</label><select onchange="wvSet('${k}',this.value)"><option value="sine" ${v==='sine'?'selected':''}>Sinüs uyumlu lentiküler</option><option value="ellipse" ${v==='ellipse'?'selected':''}>Elips</option><option value="rect" ${v==='rect'?'selected':''}>Dikdörtgen</option><option value="crimp" ${v==='crimp'?'selected':''}>Kıvrım modeli (düz bölüm ve kosinüs geçiş)</option></select></div>`;
   const geo2=`<div class="fld"><label>Örgü tipi</label><select onchange="wvSet('weave',this.value)">${Object.entries(WEAVES).map(([k,v])=>`<option value="${k}" ${k===p.weave?'selected':''}>${v.t}</option>`).join('')}</select></div>
-    <div class="row">${F('a','Demet aralığı a (mm)',p.a)}${F('w','Demet genişliği w (mm)',p.w)}${F('h','Tabaka kalınlığı h (mm)',p.h)}${SH('shape',p.shape)}</div>
-    <p class="note">Sinüs uyumlu kesit, dalgalanma eğrisiyle aynı formdadır ve w ≤ a olduğu sürece demetler çakışmaz. Elips ve dikdörtgen kesitte çakışma denetleyicisi devreye girer.</p>`;
+    <div class="row">${F('a','Çözgü demet aralığı a (mm)',p.a)}${F('b','Atkı demet aralığı b (mm, 0 ise a)',p.b||0)}${p.shape==='crimp'?F('r','Dalgalı bölge oranı au/a',p.r||0.5):F('w','Demet genişliği w (mm)',p.w)}${F('h','Tabaka kalınlığı h (mm)',p.h)}${SH('shape',p.shape)}</div>
+    ${p.shape==='crimp'?`<div class="row"><div class="fld w50"><label>Hedef toplam lif hacim oranı</label><input type="number" step="any" value="${p.vfT||''}" onchange="wvSet('vfT',+this.value)"></div><div class="fld w50"><label>&nbsp;</label><button class="btn sm" onclick="wvCrimpVf()">İplik içi Vf'yi hedeften çöz</button></div></div>`:''}
+    <p class="note">${p.shape==='crimp'?`Kıvrım modeli: demet, iki kesişme arasında düz gider ve yalnız au = r × aralık uzunluğunda kosinüs biçiminde yön değiştirir; kesiti de aynı geçişle incelir (Chou ve Ishikawa; Mital, Murthy ve Chamis, NASA TM 107165, 1996). Demetler tam kaplar (w = aralık); iplik hacim payı 1 − r (1 − 2/π) = ${fx(1-(p.r||0.5)*(1-2/Math.PI),4)}.`:'Sinüs uyumlu kesit, dalgalanma eğrisiyle aynı formdadır ve w ≤ a olduğu sürece demetler çakışmaz. Elips ve dikdörtgen kesitte çakışma denetleyicisi devreye girer.'}</p>`;
   const geo3=`<div class="fld"><label>3B mimari</label><select onchange="wvSet('d3.type',this.value)"><option value="orth" ${d.type==='orth'?'selected':''}>Ortogonal (dik bağlayıcı)</option><option value="l2l" ${d.type==='l2l'?'selected':''}>Katmandan katmana açılı kilit</option></select></div>
     <div class="row">${F('d3.nW','Stuffer katman sayısı',d.nW,1)}${SH('d3.shape',d.shape)}${F('d3.a','Yanal aralık a (mm)',d.a)}${F('d3.b','Atkı aralığı b (mm)',d.b)}
     ${F('d3.ws','Stuffer genişliği (mm)',d.ws)}${F('d3.ts','Stuffer kalınlığı (mm)',d.ts)}${F('d3.wf','Atkı genişliği (mm)',d.wf)}${F('d3.tf','Atkı kalınlığı (mm)',d.tf)}
@@ -2498,12 +2503,13 @@ function ansMap(){ const p=S.ui.wov, A=p.ans; A.type=p.weave;
   const r=wovenMapVf({P,a:A.spacing,h:A.thick,warpPat:p.warp,weftPat:p.weft,fA:A.vfYarn,fB:A.vfYarn,target:A.vfTot});
   A.mapped=Object.assign(r,{at:new Date().toISOString()}); if(r.ok){ Object.assign(p,{cls:'2d',weave,a:A.spacing,h:A.thick,w:+r.w.toFixed(6),VA:A.vfYarn,VB:A.vfYarn,shape:'sine'}); A.on=true; }
   save(); RENDER.woven(); }
+function wvCrimpVf(){ const p=S.ui.wov, r=p.r||0.5, v=1-r*(1-2/Math.PI); if(!(p.vfT>0)){ toast('Önce hedef toplam lif hacim oranını yazın'); return; } const f=p.vfT/v; if(f>0.9069){ toast('Bu oran ve r ile iplik içi Vf 0.907 (altıgen dizilim sınırı) üstüne çıkıyor; r değerini küçültün'); return; } p.VA=+f.toFixed(6); p.VB=+f.toFixed(6); save(); RENDER.woven(); toast('İplik içi Vf = '+fx(f,4)); }
 function wvSet2(w,f){ S.ui.wov.warp=w; S.ui.wov.weft=f; save(); RENDER.woven(); }
 function wvCompute(){ const p=S.ui.wov, d=p.d3, fA=libBy(p.fA), fB=libBy(p.fB), m=libBy(p.m); if(!fA||!fB||!m) return; const Cm=matStiff(m);
   const towC=(f,V)=>moriTanaka(Cm,matStiff(f),m.nu,V,1e6,'x'); const rm={low:0.6,mid:1,high:1.6}[p.res]||1; let geo,nx,ny,nz,secY,secN; const is3=p.cls==='3d';
   if(is3){ geo=gen3D({type:d.type,nW:Math.max(1,Math.round(d.nW)),a:d.a,b:d.b,ws:d.ws,ts:d.ts,wf:d.wf,tf:d.tf,wb:d.wb,tb:d.tb,g:d.g,shape:d.shape,stufPat:d.stuf,weftPat:d.weftL,bindMat:d.bind});
     const hxy=0.075/rm; nx=Math.min(220,Math.ceil(geo.Lx/hxy)); ny=Math.min(120,Math.ceil(geo.Ly/hxy)); nz=Math.min(240,Math.ceil(geo.H/(Math.min(d.tf,d.ts,d.tb)/6)*rm)); secY=[d.a/4,3*d.a/4]; secN=['Stuffer yuvası','Bağlayıcı yuvası']; }
-  else { const wv=WEAVES[p.weave]; geo=gen2D({P:weavePattern(wv.type||p.weave,wv.n,wv.step||1),a:p.a,w:p.w,h:p.h,shape:p.shape,warpPat:p.warp,weftPat:p.weft});
+  else { const wv=WEAVES[p.weave]; geo=gen2D({P:weavePattern(wv.type||p.weave,wv.n,wv.step||1),a:p.a,b:p.b,r:p.r,w:p.w,h:p.h,shape:p.shape,warpPat:p.warp,weftPat:p.weft});
     const nr=Math.round(16*rm); nx=geo.NX*nr; ny=geo.NY*nr; nz=Math.round(32*rm); secY=[geo.tows[0].lat,geo.tows[0].lat+p.a]; secN=['1. çözgü boyunca','2. çözgü boyunca']; }
   const t0=performance.now();
   const r=textileModel(geo,{towC:{A:towC(fA,p.VA),B:towC(fB,p.VB)},Vft:{A:p.VA,B:p.VB},rhoF:{A:fA.rho,B:fB.rho},Cm,rhoM:m.rho,nx,ny,nz,secY});
@@ -5291,6 +5297,10 @@ const LIBSRC=[
  {id:'ep',cat:'matrix',name:'Epoksi 3501-6',iso:true,E:4.3,nu:0.35,rho:1.27,alpha:45e-6,k:null,src:DI+', Tablo A.3, 3501-6 sütunu (ρ, E, ν, α).'},
  {id:'ep977',cat:'matrix',name:'Epoksi 977-3',iso:true,E:3.7,nu:0.35,rho:1.28,alpha:null,k:null,src:DI+', Tablo A.3, 977-3 sütunu (ρ, E, ν).'},
  {id:'ep6010',cat:'matrix',name:'Epoksi HY6010/HT917',iso:true,E:3.4,nu:0.36,rho:1.17,alpha:62e-6,k:null,src:DI+', Tablo A.3, HY6010/HT917/DY070 sütunu (ρ, E, ν, α).'},
+ {id:'cf3k',cat:'fiber',name:'Karbon 3K (GG 200 P)',iso:false,E1:230,E2:13.8,G12:8.96,G23:4.83,nu12:0.20,rho:1.78,alpha1:null,alpha2:null,k1:null,k2:null,sf:3530,src:'E1: '+DI+', Tablo A.2, T300 (Angeloni GG 200 P veri sayfası, 2022: lif modülü >230 GPa, dayanım >3530 MPa). E2, G12, G23, ν12: Chamis C.C., NASA TM 83320, 1983, Tablo I, T300 sütunu (32, 2.0, 1.3, 0.7 Msi; 0.20). ρ: Balıkoğlu F., Demircioğlu T.K., Diler E.A., Ataş A., Int. J. Mater. Res. 113 (2022) 587, Tablo 1.'},
+ {id:'tw2040',cat:'fiber',name:'Aramid Twaron 2040 (CT709)',iso:false,E1:89,E2:4.14,G12:2.90,G23:1.52,nu12:0.35,rho:1.45,alpha1:null,alpha2:null,k1:null,k2:null,sf:null,src:'E1: Teijin Aramid, Twaron balistik malzeme el kitabı, 2024, s. 11 (930 dtex, tip 2040, kiriş modülü 89 GPa). E2, G12, G23, ν12: Chamis C.C., NASA TM 83320, 1983, Tablo I, KEV sütunu (0.6, 0.42, 0.22 Msi; 0.35). ρ: Balıkoğlu F., Demircioğlu T.K., Diler E.A., Ataş A., Int. J. Mater. Res. 113 (2022) 587, Tablo 1.'},
+ {id:'egec9',cat:'fiber',name:'E camı EC9',iso:true,E:73.1,nu:0.22,rho:2.62,alpha:null,k:null,sf:null,src:'E, ν: Chamis C.C., NASA TM 83320, 1983, Tablo I, E-G sütunu (10.6 Msi; 0.22). ρ: Balıkoğlu F., Demircioğlu T.K., Diler E.A., Ataş A., Int. J. Mater. Res. 113 (2022) 587, Tablo 1.'},
+ {id:'l160',cat:'matrix',name:'Epoksi L160',iso:true,E:3.5,nu:0.36,rho:1.19,alpha:null,k:null,src:'Balıkoğlu F., Demircioğlu T.K., Diler E.A., Ataş A., Int. J. Mater. Res. 113 (2022) 587, Tablo 2 (E 3.2 ile 3.5 GPa, ν 0.36, ρ 1.18 ile 1.20 g/cm³). E = 3.5 GPa: Ataş A., İnal O., Eskişehir Tech. Univ. J. Sci. Technol. A 19 (2018) 660, s. 666. ρ = 1.19 g/cm³ aralığın ortası.'},
  {id:'pa6',cat:'solid',solidKind:'poly',name:'PA6',iso:true,E:3.3,nu:0.41,rho:1.14,alpha:null,k:null,isSy:60,src:'Shen C. ve ark., Sci. Eng. Compos. Mater. 28 (2021) 128, Tablo 1 ve Tablo 4 (ρ, E, ν, σy).'},
  {id:'al',cat:'solid',solidKind:'metal',name:'Al 6061-T6',iso:true,E:68.9,nu:0.33,rho:2.70,alpha:null,k:null,isSy:324,src:'ASM Aerospace Specification Metals, Aluminum 6061-T6 veri sayfası (ρ, E, ν); σy için Johnson Cook A sabiti: Lesuer D.R. ve ark., UCRL-JC-134118, 2001.'},
  {id:'ti',cat:'solid',solidKind:'metal',name:'Ti6Al4V',iso:true,E:113.8,nu:0.342,rho:4.43,alpha:null,k:null,isSy:1098,src:'ASM Aerospace Specification Metals, Ti-6Al-4V (Grade 5) tavlanmış veri sayfası (ρ, E, ν); σy için Johnson Cook A sabiti: Lesuer D.R., DOT/FAA/AR-00/25, 2000.'},
