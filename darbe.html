@@ -677,7 +677,7 @@ const FIXTURES = [
    PA6 akma dayanımı 60 MPa (Shen ve diğ. 2021, Tablo 1; LS-DYNA kartıyla aynı); çalışma malzemeleri yeniden kalibre edildi. */
 /* 2.10.0 (3 Aralık 2026): numune sıcaklığı çıkarıldı (sıcaklık girişi, çarpanlar, sıcaklık taraması); çözücü 2.8.0.
    23 °C'deki 36 çalışma vakasında sonuçlar 2.9.0 ile aynıdır. */
-const APP_VERSION = "2.18.1";
+const APP_VERSION = "2.19.0";
 
 /* Genel temel malzemeler. Değerler kaynaksız örnek değerlerdir: varsayım etiketi taşır,
    doğrulanmış literatür değeri değildir. Model kalibrasyon parametreleri boştur (null). */
@@ -740,19 +740,22 @@ const STUDY_CAL = {
 /*STUDY_CAL_BITIS*/
 /* 2.18.0: bu çalışmanın altı kompozit laminatı MC'den gelir; kimlikleri tarayıcıya bağlı olduğundan eşleşme
    kart sabitleriyle (E, Ez, ν, ρ, GIIc; bağıl fark ≤ %0,5) yapılır. Değerler LS-DYNA 10 ve 40 J kalibrasyonudur, 20 J doğrulamadır. */
+/* 2.19.0 (14 Aralık 2026): çalışmanın kompozitleri altı düz örgü kumaş plakadır (MC 4.9.0 kartları; üç tek lifli, üç örgü içi hibrit).
+   Parametreler LS-DYNA 10 ve 40 J çözümlerine (yer çekimi kapalı, vurucu 15,6986 kg) aynı yöntemle (Denk. 13, 6 başlangıç, 220 yineleme) uyduruldu;
+   20 J vakaları doğrulama için ayrı tutuldu. GIIc altı plakada 880 J/m². */
 const STUDY_CAL_COMP = [
-  { ad: "AS4", c: { E: 78.955, Ez: 10.3, nu: 0.03536, rho: 1600, GIIc: 880 }, v: { tauP: 51.42440595884103, dmax: 0.8921713955345357, pDmg: 0.2, a0Base: 0.9, a0Slope: 0.09327289091160869, beta: 0.05, kDecay: 0.05, fres: 0.11860824240340312, kUnload: 0.1 } },
-  { ad: "EGL", c: { E: 25.885, Ez: 10.4, nu: 0.11331, rho: 1970, GIIc: 2110 }, v: { tauP: 33.337690526848135, dmax: 0.9206016309803141, pDmg: 0.24735173013699763, a0Base: 0.6449733946514028, a0Slope: 0.3546715787432486, beta: 5.0, kDecay: 0.05, fres: 0.08476793571934536, kUnload: 0.1 } },
-  { ad: "KEV", c: { E: 43.01, Ez: 5.5, nu: 0.04374, rho: 1380, GIIc: 1358 }, v: { tauP: 27.001561590494493, dmax: 0.6050676855599374, pDmg: 0.2, a0Base: 0.1514619090196022, a0Slope: 0.8476895528894174, beta: 0.9977093255445552, kDecay: 0.3180202195944364, fres: 1.0, kUnload: 2.8963890509960133 } },
-  { ad: "CG", c: { E: 52.426, Ez: 10.3498, nu: 0.1105, rho: 1785, GIIc: 880 }, v: { tauP: 43.72900579723208, dmax: 0.7713643537536591, pDmg: 0.2, a0Base: 0.9, a0Slope: 0.0, beta: 5.0, kDecay: 0.05, fres: 0.596539535545731, kUnload: 2.635668713051949 } },
-  { ad: "CA", c: { E: 60.977, Ez: 7.1709, nu: 0.05143, rho: 1490, GIIc: 880 }, v: { tauP: 45.65676351877226, dmax: 0.9066598818222988, pDmg: 0.2, a0Base: 0.9, a0Slope: 0.09989999999999997, beta: 1.4416626451671135, kDecay: 0.05, fres: 0.13784405846992043, kUnload: 0.1 } },
-  { ad: "GA", c: { E: 34.3999, Ez: 7.19497, nu: 0.0532167, rho: 1675, GIIc: 1358 }, v: { tauP: 35.10664410548471, dmax: 0.9368130198683566, pDmg: 0.2, a0Base: 0.9, a0Slope: 0.031039077985477434, beta: 0.82840882009742, kDecay: 3.1742659000864917, fres: 1.0, kUnload: 20.0 } },
+  { ad: "Karbon kumaş", c: {E: 54.11425099012082, Ez: 8.357060633550919, nu: 0.060564330183044794, rho: 1457.268752907986, GIIc: 880}, v: {tauP: 27.62584244484411, dmax: 0.95, pDmg: 0.2, a0Base: 0.9, a0Slope: 0, beta: 0.413506855006791, kDecay: 0.05, fres: 0.42943086965532073, kUnload: 19.86059492199092} },
+  { ad: "Aramid kumaş", c: {E: 20.56875662353141, Ez: 4.720402132097476, nu: 0.13384592639602275, rho: 1311.0897187500002, GIIc: 880}, v: {tauP: 32.295918647495576, dmax: 0.9316513332312152, pDmg: 0.2, a0Base: 0.8099405031698923, a0Slope: 0.014376501221311136, beta: 2.2424961441831415, kDecay: 0.1855760311557651, fres: 0, kUnload: 0.1} },
+  { ad: "Cam kumaş", c: {E: 23.58743809907986, Ez: 11.168696771007586, nu: 0.15840018931241218, rho: 1837.8670896614583, GIIc: 880}, v: {tauP: 36.182059949144, dmax: 0.9168830421202725, pDmg: 0.31453213703583294, a0Base: 0.9, a0Slope: 0.04807529920002522, beta: 4.883323009712083, kDecay: 1.199008626932676, fres: 0, kUnload: 2.718352270466539} },
+  { ad: "Karbon/Cam kumaş", c: {E: 38.23383082065721, Ez: 9.328970705566748, nu: 0.14239770758269987, rho: 1650.6109458854166, GIIc: 880}, v: {tauP: 29.583600364103482, dmax: 0.8920043639574617, pDmg: 0.2, a0Base: 0, a0Slope: 0.23707833621109783, beta: 0.05, kDecay: 1.8115016360741425, fres: 0.3866620223945567, kUnload: 20} },
+  { ad: "Karbon/Aramid kumaş", c: {E: 35.02667423699547, Ez: 6.044831208207579, nu: 0.0751632224088788, rho: 1381.2407183810765, GIIc: 880}, v: {tauP: 31.851766809069737, dmax: 0.95, pDmg: 0.2, a0Base: 0.9, a0Slope: 0.09989999999999997, beta: 4.26306768413908, kDecay: 0.05, fres: 0.10913876175524545, kUnload: 0.1} },
+  { ad: "Cam/Aramid kumaş", c: {E: 22.32706956962366, Ez: 6.586801967017095, nu: 0.09539946334447053, rho: 1579.513922044271, GIIc: 880}, v: {tauP: 36.32822300110167, dmax: 0.9177455971405926, pDmg: 0.26179439987665504, a0Base: 0.9, a0Slope: 0.07531672917175193, beta: 1.1677472496442405, kDecay: 5.734814931386837, fres: 0.3077155614495188, kUnload: 5.278965857517938} },
 ];
 function studyCalComp(cn) {
   const yakin = (a, b) => typeof a === "number" && typeof b === "number" && Math.abs(a - b) <= 0.005 * Math.max(Math.abs(b), 1e-9);
   const s = STUDY_CAL_COMP.find(x => ["E", "Ez", "nu", "rho", "GIIc"].every(p => yakin(cn[p], x.c[p])));
   if (!s) return emptyCal();
-  const c = emptyCal(), src = "LS-DYNA kalibrasyonu (3 mm laminat " + s.ad + ", 10 ve 40 J; 20 J doğrulama)";
+  const c = emptyCal(), src = "LS-DYNA kalibrasyonu (" + s.ad + " plakası, 3 mm, 10 ve 40 J; 20 J doğrulama)";
   Object.keys(c).forEach(p => { if (s.v[p] !== undefined) c[p] = { value: s.v[p], source: src }; });
   return c;
 }
