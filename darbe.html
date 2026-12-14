@@ -1318,7 +1318,8 @@ function damageZoomSVG(run) {
   const cy = ust + 2 * R * sx;                          // cokmemis ust yuzeyin y'si
   const X = r => cx + r * sx, Y = v => cy + v * sy, sy = sx;
   const ts = t * sx;
-  const shape = r => w * Math.pow(1 - Math.pow(Math.min(Math.abs(r) / a, 1), 2), 2);
+  const wd = perf ? Math.min(w, 2.5 * t) : w;   // delinen plakada çizilen çökme görünümde kalır; yazılan değer vurucu yoludur
+  const shape = r => wd * Math.pow(1 - Math.pow(Math.min(Math.abs(r) / a, 1), 2), 2);
   const pts = [];
   for (let i = 0; i <= 60; i++) { const r = -Rz + (2 * Rz) * i / 60; pts.push([X(r), Y(shape(r))]); }
   const top = pts.map((q, i) => `${i ? "L" : "M"}${q[0].toFixed(1)},${q[1].toFixed(1)}`).join("");
@@ -1355,7 +1356,7 @@ function damageZoomSVG(run) {
     <line x1="${(X(Rz) + 10).toFixed(1)}" y1="${y0.toFixed(1)}" x2="${(X(Rz) + 10).toFixed(1)}" y2="${y1.toFixed(1)}" stroke="#44515c" stroke-width="1" marker-start="url(#zA)" marker-end="url(#zA)"></line>
     <text x="${(X(Rz) + 15).toFixed(1)}" y="${((y0 + y1) / 2 + 4).toFixed(1)}" font-size="10.5" fill="#44515c">t = ${fmt(t, 2)} mm</text>
     <line x1="${(X(-Rz) - 10).toFixed(1)}" y1="${cy.toFixed(1)}" x2="${(X(-Rz) - 10).toFixed(1)}" y2="${y0.toFixed(1)}" stroke="#44515c" stroke-width="1" marker-start="url(#zA)" marker-end="url(#zA)"></line>
-    <text x="${(X(-Rz) - 15).toFixed(1)}" y="${((cy + y0) / 2 + 4).toFixed(1)}" font-size="10.5" fill="#44515c" text-anchor="end">w = ${fmt(w, 2)} mm</text>
+    <text x="${(X(-Rz) - 15).toFixed(1)}" y="${((cy + y0) / 2 + 4).toFixed(1)}" font-size="10.5" fill="#44515c" text-anchor="end">w = ${fmt(w, w >= 10 ? 1 : 2)} mm</text>
     <line x1="${(X(-Rz) - 10).toFixed(1)}" y1="${cy.toFixed(1)}" x2="${(X(Rz) + 4).toFixed(1)}" y2="${cy.toFixed(1)}" stroke="#90a0ac" stroke-width="0.8" stroke-dasharray="4 3"></line>
     <defs><marker id="zA" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="#44515c"></path></marker></defs>
     <rect x="${sbx}" y="${sby}" width="${sb.toFixed(1)}" height="4" fill="#44515c"></rect>
