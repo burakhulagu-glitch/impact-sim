@@ -300,7 +300,7 @@ button.danger{border-color:var(--red);color:var(--red)}
           <label class="check" style="min-height:0"><input type="checkbox" id="thick"> Kalın çizgi (sunum)</label>
           <span class="status" id="expStatus"></span>
         </div>
-        <p class="hint">Deney dosyası iki biçimde okunur. Üç sütun: zaman (ms), kuvvet (kN), isteğe bağlı çökme (mm). Dört sütun (CEAST dışa aktarımı, tezdeki K11.txt gibi): zaman (ms), yer değiştirme (mm), enerji (J), kuvvet (N); kuvvet 100'ün üstündeyse N kabul edilip kN'ye çevrilir. Ayraç virgül, noktalı virgül veya sekme olabilir. Günlükte işaretlediğiniz testler de bu grafikte üst üste çizilir.</p>
+        <p class="hint">Deney dosyası iki biçimde okunur. Üç sütun: zaman (ms), kuvvet (kN), isteğe bağlı çökme (mm). Dört sütun (CEAST dışa aktarımı): zaman (ms), yer değiştirme (mm), enerji (J), kuvvet (N); kuvvet 100'ün üstündeyse N kabul edilip kN'ye çevrilir. Ayraç virgül, noktalı virgül veya sekme olabilir. Günlükte işaretlediğiniz testler de bu grafikte üst üste çizilir.</p>
       </div>
     </section>
 
@@ -362,25 +362,13 @@ button.danger{border-color:var(--red);color:var(--red)}
    [GR]  Green (2005) Int J Appl Mech Eng 10(3):451: küre temasında ilk akma p0 = C(ν) Sy,
          C(ν) = 1,30075 + 0,87825 ν + 0,54373 ν² (Denk. 11); Hertz temas yarıçapı a = (3PR/4E*)^(1/3) (Denk. 5)
 */
-/* 2.9.0 (4 Aralık 2026), kaynaksız sabitler kaldırıldı:
-   1) Ay = 1,6 sabiti yerine Ay = C(ν), Green (2005) Denk. 11 [GR].
-   2) Kalıcı iz için etkin boşaltma yarıçapı Rathbone ve diğ. (2015) Denk. 3: Run = R k αmaks^1,5 / Fmaks [RB]
-      (önceki Rp bağıntısının PDF'li kaynağı yoktu).
-   3) Seramikte Roark yük yarıçapı r0, Fd yükündeki Hertz temas yarıçapıdır: r0 = (3 Fd R / 4E*)^(1/3) [GR] Denk. 5
-      (önceki r0 = D/4 varsayımı kaldırıldı). Fd ile r0 birbirine bağlı olduğundan sabit nokta yinelemesiyle çözülür.
-   5) Roark eşdeğer yarıçap koşulu kaynakta yazdığı gibi r0 < 0,5t (önceki 1,7t yanlıştı).
-   4) Çelik vurucu: E = 206 GPa, ν = 0,29, Shen ve diğ. (2021) Sci Eng Compos Mater 28:128, Tablo 1 (mermi çeliği). */
-/* 2.7.0 (2 Aralık 2026):
-   1) Yerçekimi seçeneği: P.gravity === false iken vurucu ivmesinde g kullanılmaz (a = −F/m) ve emilen enerji
-      üst sınırı Ei olur. LS-DYNA modelinde *LOAD_BODY yoktur; LS-DYNA ile karşılaştırmalar yerçekimi kapalı çözülür.
-      Arayüzde varsayılan açıktır (gerçek düşen ağırlık deneyi).
-   2) Metal plastik çökme yükü: Tresca akma ölçütüyle ankastre dairesel plakanın merkez yükte limit yükü
-      P = 2π M0 = π σy t² / 2, M0 = σy t² / 4 (Schumann, Q. Appl. Math. 16 (1958) 61). 2.6.0'daki 4π M0 değeri düzeltildi. */
+
+
 const SOLVER_VERSION = "2.9.0";
 const f2 = (v) => v.toFixed(2).replace(".", ",").replace(/-/g, "−");
 const G = 9.81;
 
-/* Vurucu ucu malzemesi: malzeme kartı değil, test düzeneği girdisi. Tipik değerler, varsayım. */
+
 const HEAD_MATS = {
   steel: { name: "Çelik (Shen ve diğ. 2021, Tablo 1)", E: 206, nu: 0.29 },
   ti: { name: "Ti₆Al₄V (ASM veri sayfası)", E: 113.8, nu: 0.342 }
@@ -457,7 +445,7 @@ function simulate(P) {
   if (isFinite(mat.nu) && mat.nu >= 0.5) errors.push("Poisson oranı 0,5'ten küçük olmalı.");
   if (!(P.t > 0)) errors.push("Numune kalınlığı girilmedi.");
   if (!(P.mass > 0) || !(P.v0 > 0)) errors.push("Kütle ve darbe enerjisi sıfırdan büyük olmalı.");
-  if (P.fixture === "rect") errors.push("Dikdörtgen açıklık için kaynaklı plaka çözümü yok; eşdeğer daire varsayımı kaldırıldı. Dairesel kelepçe seçin.");
+  if (P.fixture === "rect") errors.push("Dikdörtgen açıklık için kaynaklı plaka çözümü yok. Dairesel kelepçe seçin.");
   if (!(P.aEq > 0)) errors.push("Kelepçe açıklığı tanımsız.");
   if (!(P.head && P.head.D > 0)) errors.push("Uç çapı girilmedi.");
   if (P.head && P.head.shape === "ogive") errors.push("Ogival uç için kaynaklı temas yasası yok; hesap engellendi.");
@@ -637,10 +625,8 @@ if (typeof module !== "undefined") module.exports = { simulate, HEAD_MATS, CAL_D
 
 /* ===== Veri ===== */
 const MACHINES = [
-  /* 2.4.0: cihaz tanimlarinda kurum adi kullanilmaz; yalniz cihaz turu, ticari model adi ve sayisal sinirlar verilir.
-     2.1.0: bu calismanin ana duzeni. Kutle, ayni duzende kayda alinmis bir deneyin enerjisi ve baslangic hizindan
-     turetildi: m = 2E/v2 = 2*100/3,57^2 = 15,69 kg (110 J/3,745 m/s ve 120 J/3,91 m/s ile de 15,69 ile 15,70 kg). */
-  { id: "hitit_tez", name: "Bu çalışmanın düzeni (15,7 kg, Ø20 mm yarı küresel uç)", Emin: 0.59, Emax: 757, hMax: 1.1, mMin: 2.0, mMax: 70, vMax: 24, cell: 22, defMass: 15.7, defD: 20,
+  
+  { id: "varsayilan", name: "Varsayılan düzen (15,7 kg, Ø20 mm yarı küresel uç)", Emin: 0.59, Emax: 757, hMax: 1.1, mMin: 2.0, mMax: 70, vMax: 24, cell: 22, defMass: 15.7, defD: 20,
     labs: "Ticari düşen ağırlık cihazı; 100 × 100 mm numune, Ø20 mm yarı küresel uç",
     note: "Düşen kütle 15,7 kg, aynı düzende kayda alınmış bir deneyin darbe enerjisi ve başlangıç hızından türetildi (m = 2E/v²). Enerji, kütle ve hız sınırları cihazın üretici kataloğundan alındı." },
   { id: "ceast9350", name: "Ticari düşen ağırlık cihazı, 757 J'ye kadar", Emin: 0.59, Emax: 757, hMax: 1.1, mMin: 2.0, mMax: 70, vMax: 24, cell: 22, defMass: 5.045, defD: 20,
@@ -668,34 +654,24 @@ const MACHINES = [
 
 const FIXTURES = [
   { id: "ring40", name: "Dairesel kelepçe Ø40 mm (CEAST, ISO 6603 Bölüm 2)", d: 40, Lx: 100, Ly: 100 },
-  { id: "ring76", name: "Dairesel kelepçe Ø76,2 mm (ASTM D3763, D5628), bu çalışmanın düzeni", d: 76.2, Lx: 100, Ly: 100 },
+  { id: "ring76", name: "Dairesel kelepçe Ø76,2 mm (ASTM D3763, D5628), varsayılan düzen", d: 76.2, Lx: 100, Ly: 100 },
   { id: "rect", name: "Dikdörtgen açıklık 125 × 75 mm (ASTM D7136), bu sürümde hesaplanmaz", rect: [125, 75], Lx: 150, Ly: 100 },
   { id: "custom", name: "Özel dairesel açıklık", d: 50, Lx: 100, Ly: 100 }
 ];
 
-/* 2.9.0 (2 Aralık 2026): çözücü 2.7.0 (yerçekimi seçeneği, metalde 2π M0); arayüzde "Yerçekimi" kutusu;
-   PA6 akma dayanımı 60 MPa (Shen ve diğ. 2021, Tablo 1; LS-DYNA kartıyla aynı); çalışma malzemeleri yeniden kalibre edildi. */
-/* 2.10.0 (3 Aralık 2026): numune sıcaklığı çıkarıldı (sıcaklık girişi, çarpanlar, sıcaklık taraması); çözücü 2.8.0.
-   23 °C'deki 36 çalışma vakasında sonuçlar 2.9.0 ile aynıdır. */
+
+
 const APP_VERSION = "2.19.0";
 
-/* Genel temel malzemeler. Değerler kaynaksız örnek değerlerdir: varsayım etiketi taşır,
-   doğrulanmış literatür değeri değildir. Model kalibrasyon parametreleri boştur (null). */
+
 function emptyCal() { const c = {}; Object.keys(CAL_DEFS).forEach(k => c[k] = { value: null, source: "" }); return c; }
 const ASSUMPTION = "Varsayım: kaynaksız örnek değer, doğrulanmamış";
 const BASE_MATS = {
   blank: { name: "Kendi malzemeniz (değerleri ve kaynağı siz girin)", origin: "kullanıcı", source: "", model: "comp", constants: { E: null, Ez: null, nu: null, rho: null, GIIc: null } }
 };
-/* 2.8.0: kompozit malzemelerin E, Ez, ν ve ρ değerleri MC'nin laminat modülünün
-   çıktısından alınır (MC tabaka kartı -> MC laminat -> bu kart). GIIc varsayım kalır.
-   2.1.0: bu çalışmanın 12 malzemesi, MC kartları (06_Kaynak_Veriler).
-   E ve ρ: MC kartı (kompozitte ACP dizilimli LS-DYNA kartının eşdeğer düzlem içi modülü). σy: Johnson-Cook A (Lesuer ve diğ. 1999) ya da √3 τ (MC kartı).
-   T: JH-2 çekme dayanımı (06_Kaynak_Veriler/jh2_kartlari.json). ν, Ez ve GIIc: tipik değer, VARSAYIM
-   (LS-DYNA darbe çözümleriyle denetlenecek). group: "study" kartları malzeme listesinde ayrı grupta görünür. */
+
 const MC_SRC = "MC kartı (E, ρ ve LS-DYNA malzeme girdileri)";
-/* 2.11.0: hazır kartlar yalnız kaynaklı izotrop plakalardır; değerler makalenin Tablo 3 ve Tablo 5'iyle aynıdır.
-   Eski kompozit kartları (T300 UD, örgü, HYB01, Kevlar, UHMWPE, bazalt) kaynaksız varsayım içerdiği için çıkarıldı;
-   kompozitler MC'de kaynaklı lif ve reçineden hesaplanıp kaydedilerek gelir. */
+
 const STUDY_MATS = {
   st_pa6: { name: "PA6", model: "metal", mc: ["pa6"], src: "Shen C. ve ark. 2021, Sci. Eng. Compos. Mater. 28, 128, Tablo 1 ve 4 (ρ, E, ν, σy).",
     constants: { E: 3.3, nu: 0.41, sy: 60, rho: 1140 } },
@@ -723,12 +699,10 @@ const CONST_DEFS = {
   sT: { id: "pST", label: "Çekme dayanımı T", unit: "MPa", used: "Roark kırılma yükü (seramik)" },
   rho: { id: "pRho", label: "Yoğunluk ρ", unit: "kg/m³", used: "Yalnız alan yoğunluğu çıktısı, çözücü okumaz" }
 };
-/* 2.3.0: çalışma malzemelerinin hasar sonrası ve perforasyon kalibrasyonu (2_TRDizin_Makalesi_MC_IS/04_Egriler/is_kalibrasyon.py, araclar/kalibrasyon_gom.py).
-   Kalibrasyon kümesi yalnız 23 °C, 10 ve 40 J LS-DYNA çözümleridir; 20 J ve −50 / 70 °C vakaları doğrulama için ayrı tutulur. */
+
 /*STUDY_CAL_BASLA*/
 /* 2.18.1: parametreler LS-DYNA modeliyle aynı koşulda (yer çekimi kapalı, aynı vurucu kütlesi ve hızı) tam duyarlıkla yazıldı; İngilizce arayüz tamamlandı. */
-/* 2.17.0: Fd üstü modül parametreleri yeni LS-DYNA çözümlerine (10 ve 40 J) Nelder Mead ile uyduruldu;
-   20 J vakaları doğrulama için ayrı tutuldu. Bunlar malzeme sabiti değil, model kalibrasyonudur. */
+
 const STUDY_CAL = {
   st_pa6: { src: "LS-DYNA kalibrasyonu (3 mm plaka, 10 ve 40 J; 20 J doğrulama)", v: { tauP: 53.06041517771783, dmax: 0.0, pDmg: 2.7095892645219033, a0Base: 0.9, a0Slope: 0.09989999999999997, beta: 1.515923742977569, kDecay: 10.0, fres: 1.0, kUnload: 0.1 } },
   st_al: { src: "LS-DYNA kalibrasyonu (3 mm plaka, 10 ve 40 J; 20 J doğrulama)", v: { tauP: 72.4951567604586, dmax: 0.6562249304795809, pDmg: 0.2337113878729316, a0Base: 0.6214845276777252, a0Slope: 0.0, beta: 0.1353172421701778, kDecay: 10.0, fres: 1.0, kUnload: 5.049951269794872 } },
@@ -738,11 +712,8 @@ const STUDY_CAL = {
   st_sic: { src: "LS-DYNA kalibrasyonu (3 mm plaka, 10 ve 40 J; 20 J doğrulama)", v: { tauP: 26.5017321163931, dmax: 0.43061129667976666, pDmg: 5.0, a0Base: 0.0, a0Slope: 0.0, beta: 0.05, kDecay: 0.08369053731838147, fres: 0.0, kUnload: 20.0 } },
 };
 /*STUDY_CAL_BITIS*/
-/* 2.18.0: bu çalışmanın altı kompozit laminatı MC'den gelir; kimlikleri tarayıcıya bağlı olduğundan eşleşme
-   kart sabitleriyle (E, Ez, ν, ρ, GIIc; bağıl fark ≤ %0,5) yapılır. Değerler LS-DYNA 10 ve 40 J kalibrasyonudur, 20 J doğrulamadır. */
-/* 2.19.0 (14 Aralık 2026): çalışmanın kompozitleri altı düz örgü kumaş plakadır (MC 4.9.0 kartları; üç tek lifli, üç örgü içi hibrit).
-   Parametreler LS-DYNA 10 ve 40 J çözümlerine (yer çekimi kapalı, vurucu 15,6986 kg) aynı yöntemle (Denk. 13, 6 başlangıç, 220 yineleme) uyduruldu;
-   20 J vakaları doğrulama için ayrı tutuldu. GIIc altı plakada 880 J/m². */
+
+
 const STUDY_CAL_COMP = [
   { ad: "Karbon kumaş", c: {E: 54.11425099012082, Ez: 8.357060633550919, nu: 0.060564330183044794, rho: 1457.268752907986, GIIc: 880}, v: {tauP: 27.62584244484411, dmax: 0.95, pDmg: 0.2, a0Base: 0.9, a0Slope: 0, beta: 0.413506855006791, kDecay: 0.05, fres: 0.42943086965532073, kUnload: 19.86059492199092} },
   { ad: "Aramid kumaş", c: {E: 20.56875662353141, Ez: 4.720402132097476, nu: 0.13384592639602275, rho: 1311.0897187500002, GIIc: 880}, v: {tauP: 32.295918647495576, dmax: 0.9316513332312152, pDmg: 0.2, a0Base: 0.8099405031698923, a0Slope: 0.014376501221311136, beta: 2.2424961441831415, kDecay: 0.1855760311557651, fres: 0, kUnload: 0.1} },
@@ -907,7 +878,7 @@ function init() {
   $("sFix").value = "ring76";
   $("inE").value = 1;
   $("sDirect").checked = true; $("sT").disabled = false; $("sT").value = 3;
-  applyMachine("hitit_tez");
+  applyMachine("varsayilan");
   fillMatSelect("st_al"); applyMat("st_al");
   applyFixture();
   try { addInfoIcons(); $("btnReset").addEventListener("click", resetAll); } catch (e) { console.warn(e); }
@@ -1560,12 +1531,8 @@ function loadExp(e) {
 }
 
 /* ===== Dışa aktarım ===== */
-/* Dosya verme: yayınlanan sayfada downloads yeteneği, yerel açılışta tarayıcı indirmesi. */
-let dlNs = null;
-const dlReady = (window.claude && typeof window.claude.use === "function")
-  ? window.claude.use("downloads").then(n => { dlNs = n; }).catch(() => { dlNs = null; })
-  : Promise.resolve();
-async function saveFile(name, data, mime, statusId) {
+
+let dlNs = null; const dlReady = Promise.resolve(); async function saveFile(name, data, mime, statusId) {
   const say = (t) => { if (statusId && $(statusId)) $(statusId).textContent = t; };
   await dlReady;
   if (dlNs) {
@@ -1573,7 +1540,6 @@ async function saveFile(name, data, mime, statusId) {
     catch (e) { say(e && e.code === "declined" ? "İndirme iptal edildi." : `İndirme yapılamadı (${(e && e.code) || "bilinmeyen"}).`); }
     return;
   }
-  if (window.claude) { say("Bu görünümde dosya indirme kullanılamıyor."); return; }
   const blob = new Blob([data], { type: mime });
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
   document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
@@ -1687,9 +1653,7 @@ function runCompare() {
   $("expStatus").textContent = `${n} malzeme ${fmt(base.E, 1)} J'de hesaplandı.` + (stopped ? ` ${stopped} tanesi hasar eşiğinde durdu (kalibrasyon eksik); kesikli çizgi kısmi eğridir.` : "") + (skipped.length ? ` Hesaplanmayan ${skipped.length}: ${skipped.join("; ")}.` : "");
   csvState(); saveSession();
 }
-/* MC köprüsü: kabuk MC kataloğunu localStorage'a yazar (bds.mccatalog.v1, bds.mcmodel.v1). Bu çalışmanın kartları
-   MC kimliğiyle eşleşirse E ve ρ MC'den güncellenir; eşleşmeyen MC malzemeleri "MC kütüphanesinden" grubuna E, ρ ve ν ile
-   eklenir (hasar eşiği girdileri kullanıcı tarafından kaynağıyla girilmelidir). */
+
 function mcSync() {
   let cat = null; try { cat = JSON.parse(localStorage.getItem("bds.mccatalog.v1") || "null"); } catch (e) { cat = null; }
   if (!cat || !Array.isArray(cat.materials)) return { catalog: 0, matched: 0, added: 0, incomplete: 0 };
