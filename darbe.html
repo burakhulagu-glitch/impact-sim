@@ -661,7 +661,7 @@ const FIXTURES = [
 
 
 
-const APP_VERSION = "2.19.0";
+const APP_VERSION = "2.20.0";
 
 
 function emptyCal() { const c = {}; Object.keys(CAL_DEFS).forEach(k => c[k] = { value: null, source: "" }); return c; }
@@ -673,18 +673,18 @@ const BASE_MATS = {
 const MC_SRC = "MC kartı (E, ρ ve LS-DYNA malzeme girdileri)";
 
 const STUDY_MATS = {
-  st_pa6: { name: "PA6", model: "metal", mc: ["pa6"], src: "Shen C. ve ark. 2021, Sci. Eng. Compos. Mater. 28, 128, Tablo 1 ve 4 (ρ, E, ν, σy).",
-    constants: { E: 3.3, nu: 0.41, sy: 60, rho: 1140 } },
-  st_al: { name: "Al 6061-T6", model: "metal", mc: ["al", "6061"], src: "ASM veri sayfası (ρ, E, ν); σy = Johnson Cook A, Lesuer ve ark. 1999, UCRL-JC-134118.",
-    constants: { E: 68.9, nu: 0.33, sy: 324, rho: 2700 } },
-  st_ti: { name: "Ti6Al4V", model: "metal", mc: ["ti"], src: "ASM veri sayfası (ρ, E, ν); σy = Johnson Cook A, Lesuer 2000, DOT/FAA/AR-00/25.",
-    constants: { E: 113.8, nu: 0.342, sy: 1098, rho: 4430 } },
-  st_sio2: { name: "SiO₂ (Herasil 102)", model: "cer", mc: ["sio2", "silika"], src: "Heraeus Herasil 102 veri sayfası, UQG Optics (ρ, E, ν, çekme dayanımı).",
-    constants: { E: 70, nu: 0.17, sT: 50, rho: 2200 } },
-  st_al2o3: { name: "Al₂O₃ (sinterlenmiş)", model: "cer", mc: ["al2o3", "alumina", "alümina"], src: "Munro 1997, J. Am. Ceram. Soc. 80, 1919, Tablo III, 20 °C.",
-    constants: { E: 416, nu: 0.231, sT: 267, rho: 3984 } },
-  st_sic: { name: "SiC (sinterlenmiş)", model: "cer", mc: ["sic"], src: "Munro 1997, J. Phys. Chem. Ref. Data 26, 1195, Tablo 3.",
-    constants: { E: 415, nu: 0.160, sT: 250, rho: 3160 } }
+  st_pa6: { name: "PA6", model: "metal", mc: ["pa6"], src: "ρ, σy: Shen C. ve ark. 2021, Sci. Eng. Compos. Mater. 28, 128, Tablo 1 ve 4; E: NETZSCH PA6 veri sayfası; ν: Goodfellow PA 6 veri sayfası.",
+    constants: { E: 2.8, nu: 0.39, sy: 60, rho: 1140 } },
+  st_al: { name: "Al 6061-T6", model: "metal", mc: ["al", "6061"], src: "ASM veri sayfası (ρ, E, ν; E 68.9 GPa yuvarlanmıştır); σy = Johnson Cook A, Lesuer ve ark. 1999, UCRL-JC-134118.",
+    constants: { E: 69, nu: 0.33, sy: 324, rho: 2700 } },
+  st_ti: { name: "Ti6Al4V", model: "metal", mc: ["ti"], src: "ASM veri sayfası (ρ, E, ν; 113.8 GPa ve 0.342 yuvarlanmıştır); σy = Johnson Cook A, Lesuer 2000, DOT/FAA/AR-00/25.",
+    constants: { E: 114, nu: 0.34, sy: 1098, rho: 4430 } },
+  st_sio2: { name: "SiO₂ (Herasil 102)", model: "cer", mc: ["sio2", "silika"], src: "ρ, E, ν: Heraeus Herasil 102 veri sayfası, UQG Optics; çekme dayanımı 150 MPa modelde seçilen değerdir.",
+    constants: { E: 70, nu: 0.17, sT: 150, rho: 2200 } },
+  st_al2o3: { name: "Al₂O₃ (sinterlenmiş)", model: "cer", mc: ["al2o3", "alumina", "alümina"], src: "E, ν: CoorsTek alümina veri sayfası (AD 998); çekme dayanımı: CoorsTek 8510 1042 (AD 995); ρ modelde seçilen değerdir.",
+    constants: { E: 380, nu: 0.22, sT: 262, rho: 3950 } },
+  st_sic: { name: "SiC (sinterlenmiş)", model: "cer", mc: ["sic"], src: "ρ, E: NIST Structural Ceramics Database, Z00017; ν: Accuratus SiC veri sayfası; çekme dayanımı: MakeItFrom SiC (bildirilen aralığın üst sınırı).",
+    constants: { E: 410, nu: 0.14, sT: 370, rho: 3210 } }
 };
 
 Object.entries(STUDY_MATS).forEach(([k, v]) => BASE_MATS[k] = { name: v.name, origin: "kaynaklı", source: v.src, model: v.model, mc: v.mc, group: "study", constants: v.constants });
@@ -701,15 +701,15 @@ const CONST_DEFS = {
 };
 
 /*STUDY_CAL_BASLA*/
-/* 2.18.1: parametreler LS-DYNA modeliyle aynı koşulda (yer çekimi kapalı, aynı vurucu kütlesi ve hızı) tam duyarlıkla yazıldı; İngilizce arayüz tamamlandı. */
+/* Parametreler LS-DYNA modeliyle aynı koşulda (yer çekimi kapalı, aynı vurucu kütlesi ve hızı, aynı malzeme kartı) tam duyarlıkla yazılmıştır. */
 
 const STUDY_CAL = {
-  st_pa6: { src: "LS-DYNA kalibrasyonu (3 mm plaka, 10 ve 40 J; 20 J doğrulama)", v: { tauP: 53.06041517771783, dmax: 0.0, pDmg: 2.7095892645219033, a0Base: 0.9, a0Slope: 0.09989999999999997, beta: 1.515923742977569, kDecay: 10.0, fres: 1.0, kUnload: 0.1 } },
-  st_al: { src: "LS-DYNA kalibrasyonu (3 mm plaka, 10 ve 40 J; 20 J doğrulama)", v: { tauP: 72.4951567604586, dmax: 0.6562249304795809, pDmg: 0.2337113878729316, a0Base: 0.6214845276777252, a0Slope: 0.0, beta: 0.1353172421701778, kDecay: 10.0, fres: 1.0, kUnload: 5.049951269794872 } },
-  st_ti: { src: "LS-DYNA kalibrasyonu (3 mm plaka, 10 ve 40 J; 20 J doğrulama)", v: { tauP: 126.58445860561089, dmax: 0.29244661897269525, pDmg: 1.1453960312090776, a0Base: 0.5000735368478274, a0Slope: 0.35707056084659283, beta: 3.6261900737825843, kDecay: 0.05, fres: 0.0, kUnload: 0.1 } },
-  st_sio2: { src: "LS-DYNA kalibrasyonu (3 mm plaka, 10 ve 40 J; 20 J doğrulama)", v: { tauP: 9.869009308045849, dmax: 0.0, pDmg: 5.0, a0Base: 0.14487053903586145, a0Slope: 0.8542743315031744, beta: 0.05, kDecay: 0.2994525916013183, fres: 0.0, kUnload: 1.885785431863166 } },
-  st_al2o3: { src: "LS-DYNA kalibrasyonu (3 mm plaka, 10 ve 40 J; 20 J doğrulama)", v: { tauP: 17.70804452914534, dmax: 0.4580624795023908, pDmg: 2.6412186528165105, a0Base: 0.5476559458290345, a0Slope: 0.30645046940206855, beta: 0.13902927912085977, kDecay: 0.07264056702675308, fres: 0.0, kUnload: 1.9056391059570559 } },
-  st_sic: { src: "LS-DYNA kalibrasyonu (3 mm plaka, 10 ve 40 J; 20 J doğrulama)", v: { tauP: 26.5017321163931, dmax: 0.43061129667976666, pDmg: 5.0, a0Base: 0.0, a0Slope: 0.0, beta: 0.05, kDecay: 0.08369053731838147, fres: 0.0, kUnload: 20.0 } },
+  st_pa6: { src: "LS-DYNA kalibrasyonu (3 mm plaka, 10 ve 40 J; 20 J doğrulama)", v: { tauP: 51.593650147945056, dmax: 0.0, pDmg: 5.0, a0Base: 0.9, a0Slope: 0.09989999999999997, beta: 2.5180163634725963, kDecay: 0.14623628133170583, fres: 0.21490445359940089, kUnload: 2.4258002822057283 } },
+  st_al: { src: "LS-DYNA kalibrasyonu (3 mm plaka, 10 ve 40 J; 20 J doğrulama)", v: { tauP: 70.93964192589542, dmax: 0.7191573169775692, pDmg: 0.6197247125819096, a0Base: 0.5446247267611135, a0Slope: 0.14254847308603252, beta: 0.3848188174598954, kDecay: 1.220750069074169, fres: 0.37269207451407727, kUnload: 5.3113770119121835 } },
+  st_ti: { src: "LS-DYNA kalibrasyonu (3 mm plaka, 10 ve 40 J; 20 J doğrulama)", v: { tauP: 127.41814418978817, dmax: 0.2632230709821921, pDmg: 1.0251134546901632, a0Base: 0.3627554838518844, a0Slope: 0.5452302087072052, beta: 5.0, kDecay: 0.07448231216157497, fres: 0.030380257642229992, kUnload: 0.21877027641321659 } },
+  st_sio2: { src: "LS-DYNA kalibrasyonu (3 mm plaka, 10 ve 40 J; 20 J doğrulama)", v: { tauP: 11.88478998493975, dmax: 0.0, pDmg: 0.4187748619241474, a0Base: 0.0, a0Slope: 0.0, beta: 0.05, kDecay: 0.05, fres: 0.1690244645676356, kUnload: 20.0 } },
+  st_al2o3: { src: "LS-DYNA kalibrasyonu (3 mm plaka, 10 ve 40 J; 20 J doğrulama)", v: { tauP: 25.978665971565444, dmax: 0.0037130645708891613, pDmg: 5.0, a0Base: 0.2850887257703359, a0Slope: 0.6056261657515108, beta: 0.05, kDecay: 0.05, fres: 0.0, kUnload: 0.3740734143125935 } },
+  st_sic: { src: "LS-DYNA kalibrasyonu (3 mm plaka, 10 ve 40 J; 20 J doğrulama)", v: { tauP: 35.89729101956097, dmax: 0.26913663405655674, pDmg: 0.22759080746009897, a0Base: 0.2178125180815451, a0Slope: 0.20756086567311802, beta: 4.508975463023492, kDecay: 0.05, fres: 0.0, kUnload: 20.0 } },
 };
 /*STUDY_CAL_BITIS*/
 
