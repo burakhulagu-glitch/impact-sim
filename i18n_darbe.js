@@ -131,6 +131,7 @@ window.B3D_I18N_EXTRA = {
   "Yarı küresel Ø# mm (ISO # Bölüm #)": "Hemispherical Ø# mm (ISO # Part #)",
   "Yarı küresel Ø# mm": "Hemispherical Ø# mm", "Düz uç Ø# mm": "Flat tup Ø# mm", "Konik uç Ø# mm": "Conical tup Ø# mm",
   "Ogival uç Ø# mm (bu sürümde hesaplanmaz)": "Ogival tup Ø# mm (not computed in this version)",
+  "Vurucu uç yarı küreseldir ve temas Hertz bağıntısıyla hesaplanır. Hasar sonrası parametreler Ø# mm yarı küresel uçla belirlenmiştir.": "The tup is hemispherical and contact is computed with the Hertz relation. The post damage parameters were determined with a Ø# mm hemispherical tup.",
   "Yarı küresel uç Hertz, düz uç Sneddon düz zımba bağıntısıyla hesaplanır. Konik uç Sneddon koni bağıntısıyla yalnız delaminasyon eşiğine kadar hesaplanır, çünkü tıkaç çapı tanımlı değildir. Ogival uç için kaynaklı temas yasası yoktur, bu sürümde hesaplanmaz.": "A hemispherical tup uses Hertz contact and a flat tup Sneddon's flat punch relation. A conical tup is computed with Sneddon's cone relation only up to the delamination threshold, because the plug diameter is undefined. There is no sourced contact law for an ogival tup; it is not computed in this version.",
   "Malzeme": "Material", "Tabaka sayısı": "Number of plies", "Tabaka kalınlığı, mm": "Ply thickness, mm", "Numune kalınlığı, mm": "Specimen thickness, mm",
   "Kalınlığı doğrudan gir": "Enter thickness directly", "Numune boyu, mm": "Specimen length, mm", "Numune eni, mm": "Specimen width, mm",

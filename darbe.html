@@ -207,12 +207,9 @@ button.danger{border-color:var(--red);color:var(--red)}
             <option value="hemi|16">Yarı küresel Ø16 mm (ASTM D7136)</option>
             <option value="hemi|20">Yarı küresel Ø20 mm (ISO 6603 Bölüm 2)</option>
             <option value="hemi|25.4">Yarı küresel Ø25,4 mm</option>
-            <option value="flat|20">Düz uç Ø20 mm</option>
-            <option value="cone|20">Konik uç Ø20 mm</option>
-            <option value="ogive|20">Ogival uç Ø20 mm (bu sürümde hesaplanmaz)</option>
           </select></label>
         </div>
-        <p class="hint">Yarı küresel uç Hertz, düz uç Sneddon düz zımba bağıntısıyla hesaplanır. Konik uç Sneddon koni bağıntısıyla yalnız delaminasyon eşiğine kadar hesaplanır, çünkü tıkaç çapı tanımlı değildir. Ogival uç için kaynaklı temas yasası yoktur, bu sürümde hesaplanmaz.</p>
+        <p class="hint">Vurucu uç yarı küreseldir ve temas Hertz bağıntısıyla hesaplanır. Hasar sonrası parametreler Ø20 mm yarı küresel uçla belirlenmiştir.</p>
       </div>
 
       <div class="pane" id="pSpec" role="tabpanel" aria-labelledby="tSpec">
@@ -661,7 +658,7 @@ const FIXTURES = [
 
 
 
-const APP_VERSION = "2.21.2";
+const APP_VERSION = "2.21.3";
 
 
 function emptyCal() { const c = {}; Object.keys(CAL_DEFS).forEach(k => c[k] = { value: null, source: "" }); return c; }
@@ -741,9 +738,9 @@ function resetMats() {
   Object.entries(BASE_MATS).forEach(([k, v]) => MATS[k] = { id: k, ...JSON.parse(JSON.stringify(v)), calibration: studyCal(k) });
 }
 
+/* 2.21.3: yalniz dogrulanan yari kuresel uc sunulur; duz, konik ve ogival uclar arayuzden kaldirildi */
 const SHAPES = [
-  { id: "hemi", name: "Yarı küresel" }, { id: "flat", name: "Düz" },
-  { id: "cone", name: "Konik" }, { id: "ogive", name: "Ogival (hesaplanmaz)" }
+  { id: "hemi", name: "Yarı küresel" }
 ];
 const RUN_COLORS = ["--blue", "--red", "--green", "--violet", "--orange", "--teal"];
 
