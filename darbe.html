@@ -597,7 +597,7 @@ function simulate(P) {
   if (stopped) {
     return { blocked: false, stopped, series: out, notes, version: SOLVER_VERSION,
       modules: { damage: damageOK, perf: perfOK, rate: !!rateGiven },
-      m: { ...base, mode: "Hesap durduruldu", Fmax: Math.max(...out.F), perforated: false,
+      m: { ...base, mode: "Hesap durduruldu", Fmax: arrMax(out.F), perforated: false,
         Ea: null, ratio: null, xmax: null, tc: null, tPeak: null, Ereb: null, DI: null } };
   }
   let mode;
@@ -658,7 +658,7 @@ const FIXTURES = [
 
 
 
-const APP_VERSION = "2.21.3";
+const APP_VERSION = "2.21.4";
 
 
 function emptyCal() { const c = {}; Object.keys(CAL_DEFS).forEach(k => c[k] = { value: null, source: "" }); return c; }
@@ -755,6 +755,9 @@ const eksi = (s) => String(s).replace(/-/g, "−");
 const fmt = (v, d = 2) => (v == null || !isFinite(v)) ? "yok" : eksi(v.toLocaleString(LOC(), { minimumFractionDigits: d, maximumFractionDigits: d }));
 const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+/* 2.21.4: uzun dizilerde yayma (...) yigin tasmasi yaptigi icin en buyuk ve en kucuk deger dongu ile bulunur */
+const arrMax = (a) => { let m = -Infinity; for (let i = 0; i < a.length; i++) if (a[i] > m) m = a[i]; return m; };
+const arrMin = (a) => { let m = Infinity; for (let i = 0; i < a.length; i++) if (a[i] < m) m = a[i]; return m; };
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const dc = (v, d = 4) => (v == null || !isFinite(v)) ? "" : v.toFixed(d).replace(".", ",");
 
@@ -1159,7 +1162,7 @@ function animate(S, res) {
   const hPx = 40 + clamp(S.h / Math.max(S.mach.hMax, 0.3), 0, 1) * 290;
   const rest = specY - hPx;
   const s = res.series;
-  const xMaxSer = Math.max(...s.x);
+  const xMaxSer = arrMax(s.x);
   const scale = clamp(48 / Math.max(xMaxSer, 1), 0.5, 3);
   const stopped = !!res.stopped;
   const finalDent = stopped || res.m.perforated ? 0 : clamp((res.m.Ea / res.m.Ei) * 6, 0, 6);
@@ -1178,7 +1181,7 @@ function animate(S, res) {
     else if (e < T1 + T2) {
       const p = (e - T1) / T2, i = Math.min(s.x.length - 1, Math.floor(p * (s.x.length - 1)));
       const x = s.x[i] * scale;
-      const perfNow = res.m.perforated && s.F[i] === 0 && i > s.F.indexOf(Math.max(...s.F));
+      const perfNow = res.m.perforated && s.F[i] === 0 && i > s.F.indexOf(arrMax(s.F));
       drawTower(S, { tip: specY + x, defl: perfNow ? 4 : Math.min(x, 44), hole: perfNow });
     } else if (e < T1 + T2 + T3 && !stopped) {
       const p = (e - T1 - T2) / T3;
@@ -1453,13 +1456,13 @@ function plot(cv, sets, o) {
   const L = 58, R = 14, T = o.title ? 28 : 12, B = 42;
   const pw = W - L - R, ph = H - T - B;
   let xs = [], ys = [];
-  sets.forEach(s => { xs.push(...s.x); ys.push(...s.y); });
+  sets.forEach(s => { for (let i = 0; i < s.x.length; i++) xs.push(s.x[i]); for (let i = 0; i < s.y.length; i++) ys.push(s.y[i]); });
   c.font = "13px Barlow, sans-serif";
   if (o.title) { c.fillStyle = ink; c.font = "600 14px 'Barlow Semi Condensed', sans-serif"; c.fillText(o.title, L, 17); c.font = "13px Barlow, sans-serif"; }
   if (!xs.length) {
     c.fillStyle = muted; c.textAlign = "center"; c.fillText(o.empty || "Veri yok", L + pw / 2, T + ph / 2); c.textAlign = "left"; return;
   }
-  let x0 = o.x0 ?? Math.min(...xs), x1 = Math.max(...xs), y0 = o.y0 ?? Math.min(0, ...ys), y1 = Math.max(...ys);
+  let x0 = o.x0 ?? arrMin(xs), x1 = arrMax(xs), y0 = o.y0 ?? Math.min(0, arrMin(ys)), y1 = arrMax(ys);
   if (x1 === x0) x1 = x0 + 1; if (y1 === y0) y1 = y0 + 1;
   y1 += (y1 - y0) * 0.06;
   const dx = nice(x1 - x0, 7), dy = nice(y1 - y0, 6);
@@ -1649,7 +1652,12 @@ function runCompare() {
     const run = pushRun(S, res, CMP_COLORS[i % CMP_COLORS.length]); run.outDev = outOfDevice(S); run.src = { source: M.source || "", proxy: !!M.proxy, proxyOn: M.proxyOn || "" }; n++; if (res.stopped) stopped++;
   });
   renderLog(); drawMain(); if (state.current) renderResults(state.current);
-  $("expStatus").textContent = `${n} malzeme ${fmt(base.E, 1)} J'de hesaplandı.` + (stopped ? ` ${stopped} tanesi hasar eşiğinde durdu (kalibrasyon eksik); kesikli çizgi kısmi eğridir.` : "") + (skipped.length ? ` Hesaplanmayan ${skipped.length}: ${skipped.join("; ")}.` : "");
+  /* 2.21.4: ileti parcalari ayri dugumlerde; dil sozlugu her parcayi ayri cevirir */
+  const st = $("expStatus"); st.textContent = "";
+  const part = (t) => { const e = document.createElement("span"); e.textContent = t; st.appendChild(e); };
+  part(`${n} malzeme ${fmt(base.E, 1)} J'de hesaplandı.`);
+  if (stopped) part(` ${stopped} tanesi hasar eşiğinde durdu (kalibrasyon eksik); kesikli çizgi kısmi eğridir.`);
+  if (skipped.length) { part(` Hesaplanmayan ${skipped.length}:`); part(` ${skipped.join("; ")}.`); }
   csvState(); saveSession();
 }
 
