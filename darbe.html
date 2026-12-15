@@ -661,7 +661,7 @@ const FIXTURES = [
 
 
 
-const APP_VERSION = "2.20.0";
+const APP_VERSION = "2.21.0";
 
 
 function emptyCal() { const c = {}; Object.keys(CAL_DEFS).forEach(k => c[k] = { value: null, source: "" }); return c; }
@@ -704,12 +704,12 @@ const CONST_DEFS = {
 /* Parametreler LS-DYNA modeliyle aynı koşulda (yer çekimi kapalı, aynı vurucu kütlesi ve hızı, aynı malzeme kartı) tam duyarlıkla yazılmıştır. */
 
 const STUDY_CAL = {
-  st_pa6: { src: "LS-DYNA kalibrasyonu (3 mm plaka, 10 ve 40 J; 20 J doğrulama)", v: { tauP: 51.593650147945056, dmax: 0.0, pDmg: 5.0, a0Base: 0.9, a0Slope: 0.09989999999999997, beta: 2.5180163634725963, kDecay: 0.14623628133170583, fres: 0.21490445359940089, kUnload: 2.4258002822057283 } },
-  st_al: { src: "LS-DYNA kalibrasyonu (3 mm plaka, 10 ve 40 J; 20 J doğrulama)", v: { tauP: 70.93964192589542, dmax: 0.7191573169775692, pDmg: 0.6197247125819096, a0Base: 0.5446247267611135, a0Slope: 0.14254847308603252, beta: 0.3848188174598954, kDecay: 1.220750069074169, fres: 0.37269207451407727, kUnload: 5.3113770119121835 } },
-  st_ti: { src: "LS-DYNA kalibrasyonu (3 mm plaka, 10 ve 40 J; 20 J doğrulama)", v: { tauP: 127.41814418978817, dmax: 0.2632230709821921, pDmg: 1.0251134546901632, a0Base: 0.3627554838518844, a0Slope: 0.5452302087072052, beta: 5.0, kDecay: 0.07448231216157497, fres: 0.030380257642229992, kUnload: 0.21877027641321659 } },
-  st_sio2: { src: "LS-DYNA kalibrasyonu (3 mm plaka, 10 ve 40 J; 20 J doğrulama)", v: { tauP: 11.88478998493975, dmax: 0.0, pDmg: 0.4187748619241474, a0Base: 0.0, a0Slope: 0.0, beta: 0.05, kDecay: 0.05, fres: 0.1690244645676356, kUnload: 20.0 } },
-  st_al2o3: { src: "LS-DYNA kalibrasyonu (3 mm plaka, 10 ve 40 J; 20 J doğrulama)", v: { tauP: 25.978665971565444, dmax: 0.0037130645708891613, pDmg: 5.0, a0Base: 0.2850887257703359, a0Slope: 0.6056261657515108, beta: 0.05, kDecay: 0.05, fres: 0.0, kUnload: 0.3740734143125935 } },
-  st_sic: { src: "LS-DYNA kalibrasyonu (3 mm plaka, 10 ve 40 J; 20 J doğrulama)", v: { tauP: 35.89729101956097, dmax: 0.26913663405655674, pDmg: 0.22759080746009897, a0Base: 0.2178125180815451, a0Slope: 0.20756086567311802, beta: 4.508975463023492, kDecay: 0.05, fres: 0.0, kUnload: 20.0 } },
+  st_pa6: { src: "LS-DYNA kalibrasyonu (3 mm plaka, 10 ve 40 J; 20 J doğrulama)", v: { tauP: 2000.0, dmax: 0.0, pDmg: 5.0, a0Base: 0.9, a0Slope: 0.09989999999999997, beta: 0.13475186117014548, kDecay: 10.0, fres: 0.9273500372470467, kUnload: 0.3037526126027663 } },
+  st_al: { src: "LS-DYNA kalibrasyonu (3 mm plaka, 10 ve 40 J; 20 J doğrulama)", v: { tauP: 71.62457393187336, dmax: 0.722143689071626, pDmg: 0.23618671453920045, a0Base: 0.9, a0Slope: 0.09989999999999997, beta: 0.05, kDecay: 10.0, fres: 1.0, kUnload: 5.784728814830033 } },
+  st_ti: { src: "LS-DYNA kalibrasyonu (3 mm plaka, 10 ve 40 J; 20 J doğrulama)", v: { tauP: 126.3598208495906, dmax: 0.20491389617265107, pDmg: 0.5240546314145644, a0Base: 0.3550349011016848, a0Slope: 0.49364590438847233, beta: 5.0, kDecay: 0.07713615068429826, fres: 0.35216758022452677, kUnload: 0.13241929476100733 } },
+  st_sio2: { src: "LS-DYNA kalibrasyonu (3 mm plaka, 10 ve 40 J; 20 J doğrulama)", v: { tauP: 5.0, dmax: 0.5169188055448465, pDmg: 0.7688608390928041, a0Base: 0.297870320309317, a0Slope: 0.05405088900422253, beta: 0.05, kDecay: 0.05842592539558059, fres: 0.0, kUnload: 15.161969023199683 } },
+  st_al2o3: { src: "LS-DYNA kalibrasyonu (3 mm plaka, 10 ve 40 J; 20 J doğrulama)", v: { tauP: 5.0, dmax: 0.4390822602160464, pDmg: 0.38936099574069827, a0Base: 0.0, a0Slope: 0.4141750042404152, beta: 0.05, kDecay: 0.05, fres: 0.0, kUnload: 13.985588470117529 } },
+  st_sic: { src: "LS-DYNA kalibrasyonu (3 mm plaka, 10 ve 40 J; 20 J doğrulama)", v: { tauP: 6.111098637798929, dmax: 0.95, pDmg: 0.2, a0Base: 0.17207777270654193, a0Slope: 0.5097000528361666, beta: 0.37964521460343703, kDecay: 0.06191269862492365, fres: 0.0, kUnload: 19.43035876393302 } },
 };
 /*STUDY_CAL_BITIS*/
 
