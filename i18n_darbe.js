@@ -1,6 +1,11 @@
 /* Impact Simulator (IS) ve MC + Darbe kabuğu için İngilizce sözlük (i18n.js'ten önce yüklenir).
    B3D_I18N_EXTRA: tam metin kalıpları (sayılar "#"). B3D_I18N_FRAG: tam eşleşme yoksa uygulanan parçalar (uzundan kısaya). */
 window.B3D_I18N_EXTRA = {
+  /* ===== IS 2.22.0 ===== */
+  "Malzeme kaynağı: E, Ez, ν, ρ: MC # kumaş kartından klasik laminasyon kuramıyla (makale Tablo # ve #); GIIc # J/m² (makale Tablo #); # kat × # mm.": "Material source: E, Ez, ν, ρ: from the MC # fabric card by classical laminate theory (paper Tables # and #); GIIc # J/m² (paper Table #); # plies × # mm.",
+  "E, Ez, ν, ρ: MC # kumaş kartından klasik laminasyon kuramıyla (makale Tablo # ve #); GIIc # J/m² (makale Tablo #); # kat × # mm.": "E, Ez, ν, ρ: from the MC # fabric card by classical laminate theory (paper Tables # and #); GIIc # J/m² (paper Table #); # plies × # mm.",
+  "Karbon kumaş plaka": "Carbon fabric plate", "Aramid kumaş plaka": "Aramid fabric plate", "Cam kumaş plaka": "Glass fabric plate",
+  "Karbon/Cam kumaş plaka": "Carbon/Glass fabric plate", "Karbon/Aramid kumaş plaka": "Carbon/Aramid fabric plate", "Cam/Aramid kumaş plaka": "Glass/Aramid fabric plate",
   /* ===== IS 2.21.4 ===== */
   "# malzeme # J'de hesaplandı.": "# materials computed at # J.",
   "Hesaplanmayan #:": "Not computed #:",
@@ -221,6 +226,15 @@ window.B3D_I18N_EXTRA = {
   "τp × (# + C ln(v#/vref)). Johnson Cook biçiminden uyarlanmış, şekil değiştirme hızı yerine darbe hızı kullanır.": "τp × (# + C ln(v#/vref)). Adapted from the Johnson-Cook form, using impact velocity instead of strain rate."
 };
 window.B3D_I18N_FRAG = [
+  ["Vurucu hasarlı plakanın üzerinde durdu ve ağırlığıyla dengede kaldı; temas bu anda bitmiş sayıldı.","The striker came to rest on the damaged plate and stayed in balance under its weight; contact was taken as ended at this moment."],
+  ["Yaklaşık hasar parametreleri:","Approximate damage parameters:"],
+  [" bu malzeme için LS-DYNA kalibrasyonu yok; hasar sonrası parametreler aynı türdeki "," there is no LS-DYNA calibration for this material; the post damage parameters were taken from the calibration of the same type material "],
+  [" kalibrasyonundan aktarıldı. Tepe kuvvet ve delinme için kaba bir ön tahmindir.",". It is a rough preliminary estimate of the peak force and perforation."],
+  [" kalibrasyonundan aktarıldı (bu malzeme LS-DYNA ile kalibre edilmedi)"," calibration (this material was not calibrated with LS-DYNA)"], ["Yaklaşık: ","Approximate: "],
+  ["E, Ez, ν, ρ: MC 4.9.1 kumaş kartından klasik laminasyon kuramıyla (makale Tablo 4 ve 5); GIIc 880 J/m² (makale Tablo 5); ","E, Ez, ν, ρ: from the MC 4.9.1 fabric card by classical laminate theory (paper Tables 4 and 5); GIIc 880 J/m² (paper Table 5); "],
+  [" kat × "," plies × "],
+  ["Karbon/Cam kumaş plaka","Carbon/Glass fabric plate"],["Karbon/Aramid kumaş plaka","Carbon/Aramid fabric plate"],["Cam/Aramid kumaş plaka","Glass/Aramid fabric plate"],
+  ["Karbon kumaş plaka","Carbon fabric plate"],["Aramid kumaş plaka","Aramid fabric plate"],["Cam kumaş plaka","Glass fabric plate"],
   /* 2.21.4 */
   ["ν: Accuratus SiC veri sayfası; çekme dayanımı: MakeItFrom SiC (bildirilen aralığın üst sınırı).","ν: Accuratus SiC data sheet; tensile strength: MakeItFrom SiC (upper end of the reported range)."],
   ["Perforasyon eşiği yaklaşık ","Perforation threshold approximately "], [" mm, "," mm, "], [" kg ile "," kg from "],

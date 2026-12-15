@@ -590,7 +590,17 @@ function simulate(P) {
     }
   }
   rec();
-  if (!stopped && time >= tMax) stopped = { code: "tmax", t: time * 1000, x: x * 1000, F: F / 1000, msg: "Temas 80 ms içinde bitmedi; sonuç tamamlanmadı." };
+  /* 2.22.0: yer cekimi acikken vurucu hasarli plakanin uzerinde durup kendi agirligiyla dengede kalirsa temas fiziksel olarak bitmez;
+     bu durumda (hiz 0,05 m/s altinda, kuvvet agirligin yarisi ile bir bucugu arasinda) hesap tamamlanmis sayilir. Daha once
+     "80 ms icinde bitmedi" diye duran vakalar disindaki sonuclar degismez. */
+  let rest = false;
+  if (!stopped && time >= tMax && g > 0 && phase !== "free") {
+    /* son 20 ms icinde vurucu 1 mm'den ya da azami cokmenin %15'inden az oynuyor ve ortalama kuvvet agirlik mertebesindeyse vurucu plakanin uzerinde durmustur */
+    let lo = Infinity, hi = -Infinity, sF = 0, nF = 0;
+    for (let i = out.t.length - 1; i >= 0 && out.t[i] >= time * 1000 - 20; i--) { lo = Math.min(lo, out.x[i]); hi = Math.max(hi, out.x[i]); sF += out.F[i]; nF++; }
+    const Fort = nF ? sF / nF * 1000 : 0;
+    if (nF > 10 && hi - lo < Math.max(1, 0.15 * xmax * 1000) && Fort > 0.3 * m * g && Fort < 3 * m * g) { rest = true; contactEnd = time; notes.push("Vurucu hasarlı plakanın üzerinde durdu ve ağırlığıyla dengede kaldı; temas bu anda bitmiş sayıldı."); } }
+  if (!stopped && !rest && time >= tMax) stopped = { code: "tmax", t: time * 1000, x: x * 1000, F: F / 1000, msg: "Temas 80 ms içinde bitmedi; sonuç tamamlanmadı." };
 
   const Ei = 0.5 * m * v0 * v0;
   const base = { Ei, v0, gravity: g > 0, Fd: Fd / 1000, FdName, model, Fpen: Fpen ? Fpen / 1000 : null, Kb: Kb / 1e6 };
@@ -658,10 +668,28 @@ const FIXTURES = [
 
 
 
-const APP_VERSION = "2.21.4";
+const APP_VERSION = "2.22.0";
 
 
 function emptyCal() { const c = {}; Object.keys(CAL_DEFS).forEach(k => c[k] = { value: null, source: "" }); return c; }
+/* 2.22.0: hasar sonrasi parametresi girilmemis malzemede hesap esikte durmasin diye, ayni modeldeki (kompozit,
+   metal ve polimer, seramik) kalibre edilmis hazir malzemelerden modulu en yakin olaninin parametreleri yaklasik olarak
+   kullanilir. Sonuc ekraninda bu durum acikca yazilir; kullanicinin girdigi deger her zaman once gelir. */
+function calWithFallback(M) {
+  const cal = M ? JSON.parse(JSON.stringify(M.calibration)) : emptyCal();
+  const eksik = Object.keys(cal).filter(k => cal[k].value == null);
+  if (!M || !cal.tauP || cal.tauP.value != null || !eksik.length || !(M.constants && M.constants.E > 0)) return { cal, approx: null };
+  let best = null;
+  Object.values(MATS).forEach(o => { if (o.group !== "study" || o.model !== (M.model || "comp") || o === M) return;
+    if (!o.calibration || !o.calibration.tauP || o.calibration.tauP.value == null) return;
+    const d = Math.abs(Math.log(o.constants.E / M.constants.E)); if (!best || d < best.d) best = { d, o }; });
+  if (!best) return { cal, approx: null };
+  const kay = "Yaklaşık: " + best.o.name + " kalibrasyonundan aktarıldı (bu malzeme LS-DYNA ile kalibre edilmedi)";
+  const al = eksik.filter(k => best.o.calibration[k] && best.o.calibration[k].value != null);
+  if (!al.length) return { cal, approx: null };
+  al.forEach(k => cal[k] = { value: best.o.calibration[k].value, source: kay });
+  return { cal, approx: best.o.name, n: al.length };
+}
 const ASSUMPTION = "Varsayım: kaynaksız örnek değer, doğrulanmamış";
 const BASE_MATS = {
   blank: { name: "Kendi malzemeniz (değerleri ve kaynağı siz girin)", origin: "kullanıcı", source: "", model: "comp", constants: { E: null, Ez: null, nu: null, rho: null, GIIc: null } }
@@ -727,7 +755,18 @@ function studyCalComp(cn) {
   Object.keys(c).forEach(p => { if (s.v[p] !== undefined) c[p] = { value: s.v[p], source: src }; });
   return c;
 }
+/* 2.22.0: makaledeki alti duz orgu kumas plaka hazir malzeme olarak listelenir; sabitler ve
+   kalibrasyon STUDY_CAL_COMP ile aynidir, katman sayisi ve kalinligi LS-DYNA modelindekiyle aynidir. */
+const STUDY_FAB = [
+  ["st_k_c", "Karbon kumaş", 16, 0.181806], ["st_k_a", "Aramid kumaş", 14, 0.215517], ["st_k_g", "Cam kumaş", 25, 0.121361],
+  ["st_k_cg", "Karbon/Cam kumaş", 20, 0.151587], ["st_k_ca", "Karbon/Aramid kumaş", 15, 0.198665], ["st_k_ga", "Cam/Aramid kumaş", 18, 0.168439]
+];
+STUDY_FAB.forEach(([k, ad, n, tp]) => { const s = STUDY_CAL_COMP.find(x => x.ad === ad); if (!s) return;
+  BASE_MATS[k] = { name: ad + " plaka", origin: "kaynaklı", group: "study", model: "comp", nPly: n, tPly: tp, tLam: n * tp,
+    source: "E, Ez, ν, ρ: MC 4.9.1 kumaş kartından klasik laminasyon kuramıyla (makale Tablo 4 ve 5); GIIc 880 J/m² (makale Tablo 5); " + n + " kat × " + tp + " mm.",
+    constants: { ...s.c, sy: null, sT: null } }; });
 function studyCal(k) {
+  const f = STUDY_FAB.find(x => x[0] === k); if (f) { const s = STUDY_CAL_COMP.find(x => x.ad === f[1]); return s ? studyCalComp(s.c) : emptyCal(); }
   const c = emptyCal(), s = STUDY_CAL[k];
   if (s) Object.keys(c).forEach(p => { if (s.v[p] !== undefined) c[p] = { value: s.v[p], source: s.src }; });
   return c;
@@ -963,6 +1002,9 @@ function applyMat(k) {
   const p = MATS[k];
   Object.entries(CONST_DEFS).forEach(([c, d]) => { $(d.id).value = p && p.constants[c] != null ? p.constants[c] : ""; $(d.id).disabled = !p; });
   $("pModel").value = p ? (p.model || "comp") : "comp"; $("pModel").disabled = !p;
+  /* 2.22.0: hazir malzemede numune kalinligi LS-DYNA modelindekiyle ayni gelir (kumasta kat sayisi ve kat kalinligi, izotropta 3 mm) */
+  if (p && p.group === "study") { if (p.nPly > 0 && p.tPly > 0) { $("sDirect").checked = false; $("sPlies").value = p.nPly; $("sPlyT").value = p.tPly; $("sT").value = +(p.nPly * p.tPly).toFixed(4); }
+    else { $("sDirect").checked = true; $("sT").value = 3; $("sPlies").value = ""; $("sPlyT").value = ""; } $("sT").disabled = !$("sDirect").checked; }
   Object.keys(CAL_DEFS).forEach(c => {
     $("cv_" + c).value = p && p.calibration[c].value != null ? p.calibration[c].value : "";
     $("cs_" + c).value = p ? p.calibration[c].source : "";
@@ -1013,13 +1055,13 @@ function readSetup() {
   const head = { shape: state.shape, D: num("hD"), angle: num("hAng"), mat: $("hMat").value };
   const matKey = $("sMat").value, M = MATS[matKey];
   const mat = M ? { ...M.constants, model: M.model || "comp" } : {};
-  const cal = M ? JSON.parse(JSON.stringify(M.calibration)) : emptyCal();
+  const cw = calWithFallback(M), cal = cw.cal;
   const t = $("sDirect").checked ? num("sT") : num("sPlies") * num("sPlyT");
   const fx = FIXTURES.find(x => x.id === $("sFix").value);
   let aEq, open, fixture = "circle";
   if (fx.rect) { aEq = NaN; open = fx.rect[0]; fixture = "rect"; }
   else { const d = fx.id === "custom" ? num("sFixD") : fx.d; aEq = d / 2; open = d; }
-  return { mach, mass, E, h, v0, gravity: $("sGrav") ? $("sGrav").checked : true, head, matKey, matName: M ? M.name : "", matOrigin: M ? M.origin : "", mat, cal, t, aEq, open, fx, fixture, Lx: num("sLx"), Ly: num("sLy") };
+  return { mach, mass, E, h, v0, gravity: $("sGrav") ? $("sGrav").checked : true, head, matKey, matName: M ? M.name : "", matOrigin: M ? M.origin : "", mat, cal, calApprox: cw.approx, t, aEq, open, fx, fixture, Lx: num("sLx"), Ly: num("sLy") };
 }
 function simArgs(S, E) {
   const v0 = E === undefined ? S.v0 : Math.sqrt(2 * E / S.mass);
@@ -1373,6 +1415,7 @@ function renderResults(run) {
     <p class="numune" style="margin:0 0 12px;font-size:14px"><b>${esc(run.matName)}</b>
     <span style="color:var(--muted)"> · numune ${fmt(S.t, 2)} mm · ${fmt(m.Ei, 2)} J · ${fmt(m.v0, 3)} m/s · ${SHAPES.find(sh => sh.id === S.head.shape).name} uç Ø${fmt(S.head.D, 1)} mm · ${S.fx && S.fx.rect ? `açıklık ${fmt(S.fx.rect[0], 1)} × ${fmt(S.fx.rect[1], 1)} mm` : `açıklık Ø${fmt(S.open || 76.2, 1)} mm`} · numune ${fmt(S.Lx, 0)} × ${fmt(S.Ly, 0)} mm</span></p>`;
   if (assumed) head += `<p class="warn on">Malzeme sabitleri varsayımdır (kaynaksız örnek). Sonuç doğrulanmış bir öngörü değildir.</p>`;
+  if (S.calApprox) head += `<p class="warn on"><b>Yaklaşık hasar parametreleri:</b> bu malzeme için LS-DYNA kalibrasyonu yok; hasar sonrası parametreler aynı türdeki ${esc(S.calApprox)} kalibrasyonundan aktarıldı. Tepe kuvvet ve delinme için kaba bir ön tahmindir.</p>`;
   if (res.stopped) head += `<p class="warn on"><b>Eşikte durdu:</b> hesap hasar eşiğinde kesildi; aşağıdaki değerler ve eğri yalnız bu ana kadardır.</p>`;
   if (run.outDev) head += `<p class="warn on"><b>Cihaz sınırı dışında:</b> bu sonuç modelin hesabıdır; seçili cihazla bu deney yapılamaz.</p>`;
   if (run.src && run.src.proxy) head += `<p class="warn on"><b>Yaklaşık malzeme girdisi:</b> GIIc ${esc(run.src.proxyOn || "başka bir malzeme")} üzerinde ölçülmüştür, bu malzemenin kendi ölçümü değildir. Sonuç bu malzeme için doğrulanmış değildir.</p>`;
@@ -1645,7 +1688,7 @@ function runCompare() {
   let n = 0, stopped = 0;
   keys.forEach((k, i) => {
     const M = MATS[k];
-    const S = { ...base, matKey: k, matName: M.name.replace(" (MC)", ""), matOrigin: M.origin, mat: { ...M.constants, model: M.model }, cal: JSON.parse(JSON.stringify(M.calibration)) };
+    const S = { ...base, matKey: k, matName: M.name.replace(" (MC)", ""), matOrigin: M.origin, mat: { ...M.constants, model: M.model }, cal: calWithFallback(M).cal, calApprox: calWithFallback(M).approx };
     const res = simulate(simArgs(S));
     if (res.blocked) { skipped.push(M.name + " (" + res.errors.join(" ") + ")"); return; }
     if (geoErrors(S).length) { skipped.push(M.name + " (numune açıklığı örtmüyor)"); return; }
@@ -1728,7 +1771,7 @@ function selfTest() {
   const TC = { E: 50, Ez: 10, nu: 0.1, GIIc: 1000, rho: 1600, model: "comp" };
   const soft = { tauP: 30, dmax: 0.3, pDmg: 1, a0Base: 0.5, a0Slope: 0.3, beta: 5, kDecay: 5, fres: 0.5, kUnload: 0.1 }, cs = emptyCal();
   Object.keys(soft).forEach(k => cs[k] = { value: soft[k], source: "öz test" });
-  ok("6 kaynaklı hazır malzeme yüklü, hepsinde kaynak var", Object.values(MATS).filter(m => m.group === "study").length === 6 && Object.values(MATS).filter(m => m.group === "study").every(m => m.source && m.source.length > 10));
+  ok("12 kaynaklı hazır malzeme yüklü, hepsinde kaynak var", Object.values(MATS).filter(m => m.group === "study").length === 12 && Object.values(MATS).filter(m => m.group === "study").every(m => m.source && m.source.length > 10));
   ok("Kaynaksız varsayım kartı yok", !Object.values(MATS).some(m => m.origin === "varsayım"));
   ok("Düzen kütlesi 2E/v² ile 15,7 kg", Math.abs(2 * 100 / 3.57 ** 2 - 15.7) < 0.05);
   const ti = run("st_ti", 5); ok("Ti6Al4V 5 J elastik, durmadan biter", !ti.blocked && !ti.stopped && ti.m.mode.startsWith("Elastik"));
