@@ -252,7 +252,7 @@ button.danger{border-color:var(--red);color:var(--red)}
       </div>
       <div class="pane" id="pData" role="tabpanel" aria-labelledby="tData">
         <h3 class="sub" style="margin-top:0">Durum yedeği</h3>
-        <p class="hint" style="margin-top:0">Malzemeler, kalibrasyon parametreleri, ayarlar, günlük özeti ve karantina tek bir JSON dosyasına yazılır. Bu sürüm tarayıcıya otomatik kayıt yapmaz.</p>
+        <p class="hint" style="margin-top:0">Malzemeler, kalibrasyon parametreleri, ayarlar, günlük özeti ve karantina tek bir JSON dosyasına yazılır. Ayarlar ve son 40 testin günlüğü (eğrileriyle) bu tarayıcının yerel deposunda kendiliğinden saklanır ve sayfa yenilenince geri gelir; tarayıcı verisi silinince kaybolur. Malzemeler ve kalibrasyon parametreleri yalnız bu JSON dosyasıyla saklanır.</p>
         <div class="btnRow"><button class="ghost" id="stateExport">Tüm durumu JSON indir</button>
           <label class="ghost file" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer">JSON içe aktar<input type="file" id="stateImport" accept=".json,application/json" style="display:none"></label>
           <span class="status" id="dataStatus"></span></div>
@@ -300,7 +300,7 @@ button.danger{border-color:var(--red);color:var(--red)}
           <label class="check" style="min-height:0"><input type="checkbox" id="thick"> Kalın çizgi (sunum)</label>
           <span class="status" id="expStatus"></span>
         </div>
-        <p class="hint">Deney dosyası iki biçimde okunur. Üç sütun: zaman (ms), kuvvet (kN), isteğe bağlı çökme (mm). Dört sütun (CEAST dışa aktarımı): zaman (ms), yer değiştirme (mm), enerji (J), kuvvet (N); kuvvet 100'ün üstündeyse N kabul edilip kN'ye çevrilir. Ayraç virgül, noktalı virgül veya sekme olabilir. Günlükte işaretlediğiniz testler de bu grafikte üst üste çizilir.</p>
+        <p class="hint">Deney dosyası iki biçimde okunur. Üç sütun: zaman (ms), kuvvet (kN), isteğe bağlı çökme (mm). Dört sütun (CEAST dışa aktarımı): zaman (ms), yer değiştirme (mm), enerji (J), kuvvet (N); başlık satırında kN yazıyorsa kuvvet kN, aksi hâlde N okunur. Ayraç virgül, noktalı virgül veya sekme olabilir. Günlükte işaretlediğiniz testler de bu grafikte üst üste çizilir.</p>
       </div>
     </section>
 
@@ -661,7 +661,7 @@ const FIXTURES = [
 
 
 
-const APP_VERSION = "2.21.0";
+const APP_VERSION = "2.21.1";
 
 
 function emptyCal() { const c = {}; Object.keys(CAL_DEFS).forEach(k => c[k] = { value: null, source: "" }); return c; }
@@ -1513,17 +1513,18 @@ function loadExp(e) {
     });
     if (rows.length < 3) { $("expStatus").textContent = "Dosyada sayısal iki sütun bulunamadı."; return; }
     const four = rows.every(r => r.length >= 4 && r.slice(0, 4).every(isFinite));
-    let ex;
+    let ex, fBirim = "";
     if (four) {
       /* CEAST dışa aktarımı: zaman ms, yer değiştirme mm, enerji J, kuvvet (N ya da kN) */
-      const Fmax = Math.max(...rows.map(r => Math.abs(r[3]))), sc = Fmax > 100 ? 1e-3 : 1;
+      /* 2.21.1: kuvvet birimi buyuklukten tahmin edilmez; sayisal olmayan baslik satirinda kN yaziyorsa kN, aksi halde N */
+      const bas = lines.find(l => /[a-zA-Z]/.test(l.replace(/e[+\-]?\d/gi, ""))) || "", knBas = /\bkN\b/.test(bas), sc = knBas ? 1 : 1e-3; fBirim = knBas ? "kN" : "N";
       ex = { name: file.name, t: rows.map(r => r[0]), x: rows.map(r => r[1]), E: rows.map(r => r[2]), F: rows.map(r => r[3] * sc) };
     } else {
       const x = rows.filter(r => isFinite(r[2])).map(r => r[2]);
       ex = { name: file.name, t: rows.map(r => r[0]), F: rows.map(r => r[1]), x: x.length === rows.length ? x : null };
     }
     state.exp = ex;
-    $("expStatus").textContent = `${rows.length} nokta yüklendi${four ? " (dört sütun: zaman, yer değiştirme, enerji, kuvvet)" : ""}.`;
+    $("expStatus").textContent = `${rows.length} nokta yüklendi${four ? " (dört sütun: zaman, yer değiştirme, enerji, kuvvet)" : ""}${four ? " Kuvvet birimi: " + fBirim : ""}.`;
     $("expClear").style.display = "";
     drawMain();
   };
@@ -1665,6 +1666,8 @@ function mcSync() {
     ["st_pa6", (id) => id === "pa6"], ["st_al", (id) => id === "al"], ["st_ti", (id) => id === "ti"],
     ["st_sio2", (id) => id === "sio2"], ["st_al2o3", (id) => id === "al2o3"], ["st_sic", (id) => id === "sic"]
   ];
+  /* 2.21.1: MC listesi her gecişte guncel katalogla degistirilir; MC'den silinen kart IS listesinde kalmaz */
+  Object.keys(MATS).forEach(k => { if (MATS[k].group === "mc") delete MATS[k]; });
   cat.materials.forEach(m => {
     const id = String(m.id || "").toLowerCase(), nm = String(m.name || "").toLocaleLowerCase("tr");
     const rule = RULES.find(([k, f]) => MATS[k] && f(id, nm)), hit = rule ? rule[0] : null;
@@ -1700,7 +1703,7 @@ function mcSync() {
   let want = null, opened = null; try { want = localStorage.getItem("bds.isOpen"); localStorage.removeItem("bds.isOpen"); } catch (e) {}
   if (want) { const w = String(want).toLowerCase(), r = RULES.find(([k, f]) => f(w)), kk = r ? r[0] : "mc_" + w.replace(/[^a-z0-9_]/g, "").slice(0, 30); if (MATS[kk]) opened = kk; }
   if (!opened && window.__wantMat && MATS[window.__wantMat]) { opened = null; fillMatSelect(window.__wantMat); window.__wantMat = null; }
-  fillMatSelect(opened || $("sMat").value); if (opened) applyMat(opened);
+  const secili = $("sMat").value; fillMatSelect(opened || (MATS[secili] ? secili : "")); if (opened) applyMat(opened);
   let wantT = null; try { wantT = parseFloat(localStorage.getItem("bds.isOpenT")); localStorage.removeItem("bds.isOpenT"); } catch (e) {}
   if (opened && wantT > 0) { $("sDirect").checked = true; $("sT").disabled = false; $("sT").value = +wantT.toFixed(4); }
   let wantL = null; try { wantL = JSON.parse(localStorage.getItem("bds.isOpenL") || "null"); localStorage.removeItem("bds.isOpenL"); } catch (e) {}
