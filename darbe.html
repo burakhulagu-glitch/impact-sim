@@ -661,7 +661,7 @@ const FIXTURES = [
 
 
 
-const APP_VERSION = "2.21.1";
+const APP_VERSION = "2.21.2";
 
 
 function emptyCal() { const c = {}; Object.keys(CAL_DEFS).forEach(k => c[k] = { value: null, source: "" }); return c; }
@@ -1004,7 +1004,7 @@ function shapeIcon(s) {
 
 /* ===== Parametreleri oku ===== */
 function readSetup() {
-  const mach = { id: $("machine").value, name: MACHINES.find(x => x.id === $("machine").value).name, Emin: num("mEmin"), Emax: num("mEmax"), hMax: num("mHmax"), mMin: num("mMmin"), mMax: num("mMmax"), vMax: num("mVmax"), cell: num("mCell") };
+  const mach = { id: $("machine").value, name: (MACHINES.find(x => x.id === $("machine").value) || MACHINES[0]).name, Emin: num("mEmin"), Emax: num("mEmax"), hMax: num("mHmax"), mMin: num("mMmin"), mMax: num("mMmax"), vMax: num("mVmax"), cell: num("mCell") };
   const mass = num("hMass");
   let E, h;
   if ($("inMode").value === "E") { E = num("inE"); h = E / (mass * G); }
@@ -1752,7 +1752,10 @@ function saveSession() { clearTimeout(sessT); sessT = setTimeout(() => { try {
   let s = JSON.stringify(o); while (s.length > 3.5e6 && o.log.length > 1) { o.log.pop(); s = JSON.stringify(o); } localStorage.setItem(SESS_KEY, s);
 } catch (e) { console.warn("oturum kaydedilemedi", e); } }, 300); }
 function loadSession() { let o = null; try { o = JSON.parse(localStorage.getItem(SESS_KEY) || "null"); } catch (e) { o = null; } if (!o || o.v !== 1) return;
-  try { Object.entries(o.inputs || {}).forEach(([id, v]) => { const e = $(id); if (!e) return; if (e.type === "checkbox") e.checked = !!v; else e.value = v; });
+  let badMach = false;
+  try { Object.entries(o.inputs || {}).forEach(([id, v]) => { const e = $(id); if (!e) return; if (e.type === "checkbox") e.checked = !!v; else e.value = v; if (e.tagName === "SELECT" && e.selectedIndex < 0) { e.selectedIndex = 0; if (id === "machine") badMach = true; } });
+    /* 2.21.2: eski oturumdan gelen ve artik listede olmayan cihaz kimligi varsayilan duzene doner */
+    if (badMach) applyMachine(MACHINES[0].id);
     if (o.shape && SHAPES.some(s => s.id === o.shape)) { state.shape = o.shape; syncShape(); } $("sT").disabled = !$("sDirect").checked; $("inEBox").style.display = $("inMode").value === "E" ? "" : "none"; $("inHBox").style.display = $("inMode").value === "E" ? "none" : "";
     try { applyFixture(); } catch (e) {}
     if (o.mat && MATS[o.mat]) { fillMatSelect(o.mat); } else if (o.mat) window.__wantMat = o.mat;
