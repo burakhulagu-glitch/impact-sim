@@ -1,6 +1,6 @@
 /* Impact Simulator (IS) ve MC + Darbe kabuğu için İngilizce sözlük (i18n.js'ten önce yüklenir).
-   B3D_I18N_EXTRA: tam metin kalıpları (sayılar "#"). B3D_I18N_FRAG: tam eşleşme yoksa uygulanan parçalar (uzundan kısaya). */
-window.B3D_I18N_EXTRA = {
+   MCIS_I18N_EXTRA: tam metin kalıpları (sayılar "#"). MCIS_I18N_FRAG: tam eşleşme yoksa uygulanan parçalar (uzundan kısaya). */
+window.MCIS_I18N_EXTRA = {
   /* ===== IS 2.18.1 ===== */
   "Ağırlık düşürme kulesinde sanal test. Malzemeler MC'den gelir. Kaynaklı elastik temas ve plaka modeli ile malzeme türüne göre hasar eşiği; eşik üstü hasar ve perforasyon yalnız kaynaklı kalibrasyon parametreleriyle hesaplanır.":
     "Virtual test on a drop weight tower. Materials come from MC. Sourced elastic contact and plate model with a damage threshold for each material type; damage and perforation above the threshold are computed only with sourced calibration parameters.",
@@ -103,7 +103,7 @@ window.B3D_I18N_EXTRA = {
   "Açıklık Ø# mm · kalınlık # mm · azami çökme # mm · delindi": "Opening Ø# mm · thickness # mm · maximum deflection # mm · perforated",
   "Açıklık Ø# mm · kalınlık # mm · azami çökme # mm": "Opening Ø# mm · thickness # mm · maximum deflection # mm",
   /* kabuk */
-  "B3D Malzeme ve Darbe": "B3D Materials and Impact",
+  "Malzeme ve Darbe": "Materials and Impact",
   "Material Creator # · Impact Simulator (IS) #": "Material Creator # · Impact Simulator (IS) #",
   "Darbe (IS)": "Impact (IS)",
   "Düşük hızlı darbe": "Low-velocity impact",
@@ -216,7 +216,7 @@ window.B3D_I18N_EXTRA = {
   "k = oran × Fp / xp, kaynaksız biçim.": "k = ratio × Fp / xp, unsourced form.",
   "τp × (# + C ln(v#/vref)). Johnson Cook biçiminden uyarlanmış, şekil değiştirme hızı yerine darbe hızı kullanır.": "τp × (# + C ln(v#/vref)). Adapted from the Johnson-Cook form, using impact velocity instead of strain rate."
 };
-window.B3D_I18N_FRAG = [
+window.MCIS_I18N_FRAG = [
   ["MC'deki katman açıları ve istif sırası burada hesaba girmez; IS bu kartı izotrop eşdeğer plaka olarak çözer.","Ply angles and stacking order from MC are not used here; IS solves this card as an equivalent isotropic plate."],
   ["Malzeme kaynağı: ","Material source: "], [" GIIc kaynağı: "," GIIc source: "], ["GIIc kaynağı:","GIIc source:"],
   ["Yarı küresel uç","hemispherical tup"], ["Düz uç","flat tup"], ["Konik uç","conical tup"], ["açıklık Ø","opening Ø"], [" · numune "," · specimen "], [" numune "," specimen "],

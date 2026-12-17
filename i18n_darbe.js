@@ -1,6 +1,6 @@
 /* Impact Simulator (IS) ve MC + Darbe kabuğu için İngilizce sözlük (i18n.js'ten önce yüklenir).
-   B3D_I18N_EXTRA: tam metin kalıpları (sayılar "#"). B3D_I18N_FRAG: tam eşleşme yoksa uygulanan parçalar (uzundan kısaya). */
-window.B3D_I18N_EXTRA = {
+   MCIS_I18N_EXTRA: tam metin kalıpları (sayılar "#"). MCIS_I18N_FRAG: tam eşleşme yoksa uygulanan parçalar (uzundan kısaya). */
+window.MCIS_I18N_EXTRA = {
   /* ===== IS 2.22.0 ===== */
   "Malzeme kaynağı: E, Ez, ν, ρ: MC # kumaş kartından klasik laminasyon kuramıyla (makale Tablo # ve #); GIIc # J/m² (makale Tablo #); # kat × # mm.": "Material source: E, Ez, ν, ρ: from the MC # fabric card by classical laminate theory (paper Tables # and #); GIIc # J/m² (paper Table #); # plies × # mm.",
   "kaynaklı. E, Ez, ν, ρ: MC # kumaş kartından klasik laminasyon kuramıyla (makale Tablo # ve #); GIIc # J/m² (makale Tablo #); # kat × # mm.": "sourced. E, Ez, ν, ρ: from the MC # fabric card by classical laminate theory (paper Tables # and #); GIIc # J/m² (paper Table #); # plies × # mm.",
@@ -112,7 +112,7 @@ window.B3D_I18N_EXTRA = {
   "Açıklık Ø# mm · kalınlık # mm · azami çökme # mm · delindi": "Opening Ø# mm · thickness # mm · maximum deflection # mm · perforated",
   "Açıklık Ø# mm · kalınlık # mm · azami çökme # mm": "Opening Ø# mm · thickness # mm · maximum deflection # mm",
   /* kabuk */
-  "B3D Malzeme ve Darbe": "B3D Materials and Impact",
+  "Malzeme ve Darbe": "Materials and Impact",
   "Material Creator # · Impact Simulator (IS) #": "Material Creator # · Impact Simulator (IS) #",
   "Darbe (IS)": "Impact (IS)",
   "Düşük hızlı darbe": "Low-velocity impact",
@@ -226,7 +226,7 @@ window.B3D_I18N_EXTRA = {
   "k = oran × Fp / xp, kaynaksız biçim.": "k = ratio × Fp / xp, unsourced form.",
   "τp × (# + C ln(v#/vref)). Johnson Cook biçiminden uyarlanmış, şekil değiştirme hızı yerine darbe hızı kullanır.": "τp × (# + C ln(v#/vref)). Adapted from the Johnson-Cook form, using impact velocity instead of strain rate."
 };
-window.B3D_I18N_FRAG = [
+window.MCIS_I18N_FRAG = [
   ["Vurucu hasarlı plakanın üzerinde durdu ve ağırlığıyla dengede kaldı; temas bu anda bitmiş sayıldı.","The striker came to rest on the damaged plate and stayed in balance under its weight; contact was taken as ended at this moment."],
   ["Yaklaşık hasar parametreleri:","Approximate damage parameters:"],
   [" bu malzeme için LS-DYNA kalibrasyonu yok; hasar sonrası parametreler aynı türdeki "," there is no LS-DYNA calibration for this material; the post damage parameters were taken from the calibration of the same type material "],

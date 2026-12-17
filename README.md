@@ -1,4 +1,4 @@
-# B3D Malzeme ve Darbe
+# Malzeme ve Darbe
 
 Tarayıcıda çalışan iki program:
 
