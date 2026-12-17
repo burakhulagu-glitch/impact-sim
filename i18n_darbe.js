@@ -3,6 +3,7 @@
 window.B3D_I18N_EXTRA = {
   /* ===== IS 2.22.0 ===== */
   "Malzeme kaynağı: E, Ez, ν, ρ: MC # kumaş kartından klasik laminasyon kuramıyla (makale Tablo # ve #); GIIc # J/m² (makale Tablo #); # kat × # mm.": "Material source: E, Ez, ν, ρ: from the MC # fabric card by classical laminate theory (paper Tables # and #); GIIc # J/m² (paper Table #); # plies × # mm.",
+  "kaynaklı. E, Ez, ν, ρ: MC # kumaş kartından klasik laminasyon kuramıyla (makale Tablo # ve #); GIIc # J/m² (makale Tablo #); # kat × # mm.": "sourced. E, Ez, ν, ρ: from the MC # fabric card by classical laminate theory (paper Tables # and #); GIIc # J/m² (paper Table #); # plies × # mm.",
   "E, Ez, ν, ρ: MC # kumaş kartından klasik laminasyon kuramıyla (makale Tablo # ve #); GIIc # J/m² (makale Tablo #); # kat × # mm.": "E, Ez, ν, ρ: from the MC # fabric card by classical laminate theory (paper Tables # and #); GIIc # J/m² (paper Table #); # plies × # mm.",
   "Karbon kumaş plaka": "Carbon fabric plate", "Aramid kumaş plaka": "Aramid fabric plate", "Cam kumaş plaka": "Glass fabric plate",
   "Karbon/Cam kumaş plaka": "Carbon/Glass fabric plate", "Karbon/Aramid kumaş plaka": "Carbon/Aramid fabric plate", "Cam/Aramid kumaş plaka": "Glass/Aramid fabric plate",

@@ -12,7 +12,7 @@
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#0b131d;--bar:#0a121c;--bar-fg:#e6eefb;--muted:#8ea3ba;--accent:#7ab0ff;--ok:#4fd39a;--line:#1b2a3c;color-scheme:dark}}
 :root[data-theme="dark"]{--bg:#0b131d;--bar:#0a121c;--bar-fg:#e6eefb;--muted:#8ea3ba;--accent:#7ab0ff;--ok:#4fd39a;--line:#1b2a3c;color-scheme:dark}
-html,body{height:100%}
+html{font-size:112.5%}html,body{height:100%}
 body{background:var(--bg);font-family:var(--font);display:flex;flex-direction:column;overflow:hidden}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bar);z-index:10}
 header{background:var(--bar);color:var(--bar-fg);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:14px;flex-wrap:wrap;
@@ -45,8 +45,8 @@ iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:var(
   <div id="stat" role="status">Malzemeleri MC'de hazırla; darbe bölümüne geçince aktarılır.</div>
 </header>
 <main>
-  <iframe id="fMC" src="mc.html?v=4.9.1" title="B3D Material Creator"></iframe>
-  <iframe id="fDI" src="darbe.html?v=2.22.0" title="Impact Simulator (IS)" hidden></iframe>
+  <iframe id="fMC" src="mc.html?v=4.9.1b" title="B3D Material Creator"></iframe>
+  <iframe id="fDI" src="darbe.html?v=2.22.0b" title="Impact Simulator (IS)" hidden></iframe>
 </main>
 <script>
 (function(){
